@@ -9,6 +9,7 @@
  * tone of the copy.
  */
 
+import { Reveal } from '../components/Reveal';
 import { useI18n, type I18nKey } from '../theme/i18n';
 
 interface Point {
@@ -65,24 +66,30 @@ export function Philosophy() {
           </p>
         </div>
 
-        {/* Right: numbered point cards */}
+        {/* Right: numbered point cards. Each point cascades in on a short
+            stagger as the list scrolls into view. The <li> stays a bare
+            semantic list item; the Reveal wrapper owns the entrance transform
+            and the inner card owns the hover-lift transform — kept on separate
+            elements so the two never fight. (The sticky left column is left
+            un-wrapped: a Reveal transform would break its position: sticky.) */}
         <ol className="flex flex-col gap-3">
           {POINTS.map((p, idx) => (
-            <li
-              key={p.titleKey}
-              className="group relative flex gap-4 rounded-xl border border-[var(--border-1)] bg-gradient-to-b from-[var(--surface-1)] to-[var(--surface-0)] p-5 shadow-[0_1px_2px_rgb(0_0_0/0.05),0_4px_16px_-4px_rgb(0_0_0/0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-500/30 hover:shadow-[0_2px_6px_rgb(0_0_0/0.08),0_10px_28px_-4px_rgb(0_0_0/0.13)]"
-            >
-              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--surface-2)] font-mono text-xs text-brand-400 transition-shadow duration-200 group-hover:shadow-[0_0_10px_var(--accent-glow)]">
-                {String(idx + 1).padStart(2, '0')}
-              </span>
-              <div>
-                <div className="text-sm font-semibold text-[var(--fg-1)]">
-                  {t(p.titleKey)}
+            <li key={p.titleKey}>
+              <Reveal as="div" delay={idx * 60}>
+                <div className="group relative flex gap-4 rounded-xl border border-[var(--border-1)] bg-gradient-to-b from-[var(--surface-1)] to-[var(--surface-0)] p-5 shadow-[0_1px_2px_rgb(0_0_0/0.05),0_4px_16px_-4px_rgb(0_0_0/0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-500/30 hover:shadow-[0_2px_6px_rgb(0_0_0/0.08),0_10px_28px_-4px_rgb(0_0_0/0.13)]">
+                  <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--border-1)] bg-[var(--surface-2)] font-mono text-xs text-brand-400 transition-shadow duration-200 group-hover:shadow-[0_0_10px_var(--accent-glow)]">
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <div>
+                    <div className="text-sm font-semibold text-[var(--fg-1)]">
+                      {t(p.titleKey)}
+                    </div>
+                    <p className="mt-1.5 text-sm leading-relaxed text-[var(--fg-3)]">
+                      {t(p.descKey)}
+                    </p>
+                  </div>
                 </div>
-                <p className="mt-1.5 text-sm leading-relaxed text-[var(--fg-3)]">
-                  {t(p.descKey)}
-                </p>
-              </div>
+              </Reveal>
             </li>
           ))}
         </ol>
