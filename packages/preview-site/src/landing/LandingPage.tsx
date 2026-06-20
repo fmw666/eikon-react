@@ -58,6 +58,7 @@ import {
 } from 'react';
 
 import { Reveal } from './components/Reveal';
+import { useReplayOnView } from './hooks/useReplayOnView';
 import { Nav } from './nav/Nav';
 import {
   supportsViewTransitions,
@@ -350,16 +351,25 @@ function SectionDivider() {
 }
 
 function QuoteStrip() {
+  // Restart the shimmer from 0% each time the quote scrolls into view (up or
+  // down) so the visitor always catches the sweep from its start — see
+  // useReplayOnView. The bumped key remounts the gradient span; the animation
+  // is a single play (not `infinite`) so each arrival reads as one deliberate
+  // shine rather than an ambient loop running on its own clock.
+  const { ref, replayKey } = useReplayOnView<HTMLQuoteElement>();
   return (
     <div className="mx-auto my-8 max-w-4xl px-4 py-12 text-center sm:my-12 sm:py-16">
-      <blockquote className="text-xl font-medium italic leading-relaxed tracking-tight sm:text-2xl lg:text-3xl">
+      <blockquote
+        ref={ref}
+        className="text-xl font-medium italic leading-relaxed tracking-tight sm:text-2xl lg:text-3xl"
+      >
         <span
-          className="bg-clip-text text-transparent"
+          key={replayKey}
+          className="bg-clip-text text-transparent [animation:eikon-text-shimmer_10s] motion-reduce:[animation:none]"
           style={{
             backgroundImage:
               'linear-gradient(90deg, var(--fg-3) 0%, var(--fg-1) 20%, var(--fg-3) 40%, var(--fg-3) 100%)',
             backgroundSize: '250% 100%',
-            animation: 'eikon-text-shimmer 10s infinite',
           }}
         >
           &ldquo;The best AI scaffolding is the one you never have to explain&#8201;
