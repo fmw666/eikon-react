@@ -36,6 +36,10 @@ primary_region = "sin"
 
 [build]
   dockerfile = "Dockerfile"
+  [build.args]
+    # Baked into canonical + Open Graph/Twitter tags at vite build time.
+    # Change this (and re-deploy) if a custom domain is added later.
+    VITE_SITE_URL = "https://eikon-react-preview.fly.dev"
 
 [env]
   PORT = "8080"
