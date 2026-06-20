@@ -55,6 +55,10 @@
   --fg-1: #0f172a;
   --fg-2: #334155;
   --fg-3: #64748b;
+  /* NOTE: light fg-4 is below WCAG AA on light surfaces (~2.5:1). Making it
+     compliant means darkening it into fg-3 (#64748b), which collapses the
+     muted tier — deferred with the rest of the light-palette polish, since
+     the app boots dark-only until that lands (see resolveInitialTheme). */
   --fg-4: #94a3b8;
   /* Subtle slate glow (slate-500 at low alpha). Reads as "this element
      emits a tiny halo" without painting it any specific colour. */
@@ -72,7 +76,10 @@
   --fg-1: #f4f4f5;
   --fg-2: #d4d4d8;
   --fg-3: #a1a1aa;
-  --fg-4: #71717a;
+  /* Lightened from #71717a (4.09:1 — below WCAG AA) so the most-muted text
+     tier clears 4.5:1 normal-text contrast on every dark surface
+     (s0–s3: 5.63 / 5.37 / 5.14 / 4.67), while staying distinctly below fg-3. */
+  --fg-4: #888891;
   /* Dark-mode glow uses a lighter slate so it actually shows up against
      the near-black surfaces. Still alpha-driven so it composites cheaply. */
   --accent-glow: rgba(203, 213, 225, 0.22);

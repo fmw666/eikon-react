@@ -67,6 +67,7 @@ import {
   type AppRoute,
 } from './nav/route';
 import { loadChangelog, loadPlayground } from './nav/route-loaders';
+import { useI18n } from './theme/i18n';
 import { AgentToil } from './sections/AgentToil';
 import { Footer } from './sections/footer';
 import { Hero } from './sections/Hero';
@@ -88,6 +89,7 @@ export default function LandingPage() {
   const route = useAppRoute();
   const committedRoute = useDeferredValue(route);
   const isRoutePending = route !== committedRoute;
+  const { t } = useI18n();
 
   // Wire popstate → View Transitions so back/forward also animate.
   usePopstateViewTransition();
@@ -95,6 +97,12 @@ export default function LandingPage() {
   return (
     <>
       <ThemeAndLangSync />
+      {/* First focusable element on every route: lets keyboard users jump
+          past the nav to <main id="main-content">. Visually hidden until
+          focused (see .eikon-skip-link). */}
+      <a href="#main-content" className="eikon-skip-link">
+        {t('nav.skipToContent')}
+      </a>
       <Nav route={route} pending={isRoutePending} />
       {supportsViewTransitions ? (
         // VT path: use `route` directly — the browser holds the old page
@@ -289,7 +297,7 @@ function HomeRoute() {
   //      shows the divider line "ahead of" the section it's
   //      dividing — keeps the rhythm consistent on slow scrolls.
   return (
-    <main className="eikon-landing">
+    <main id="main-content" tabIndex={-1} className="eikon-landing">
       <Hero onPrimaryCta={() => scrollToId(PLATFORM_PICKER_ANCHOR_ID)} />
       <Reveal variant="rise-scale">
         <PlatformPicker />

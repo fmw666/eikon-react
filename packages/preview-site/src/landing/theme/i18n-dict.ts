@@ -15,6 +15,7 @@ export const DICT = {
     'nav.toggleTheme': '切换主题',
     'nav.language': '语言',
     'nav.github': 'GitHub',
+    'nav.skipToContent': '跳到主要内容',
 
     'hero.badge': 'v1.0.0 · React 19 · Vite 6',
     'hero.title.line1': '每一个伟大的产品，',
@@ -242,6 +243,7 @@ export const DICT = {
     'nav.toggleTheme': 'Toggle theme',
     'nav.language': 'Language',
     'nav.github': 'GitHub',
+    'nav.skipToContent': 'Skip to content',
 
     'hero.badge': 'v1.0.0 · React 19 · Vite 6',
     'hero.title.line1': 'Every great product',

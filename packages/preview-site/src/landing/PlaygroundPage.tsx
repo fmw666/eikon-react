@@ -134,6 +134,8 @@ export default function PlaygroundPage() {
             lg+ : flex-1, fills the remaining horizontal space and
                   inherits the row's pinned height. */}
       <main
+        id="main-content"
+        tabIndex={-1}
         className="h-[min(65dvh,calc(100dvh-6rem))] min-h-[380px] min-w-0 flex-1 sm:h-[min(70dvh,calc(100dvh-6rem))] sm:min-h-[480px] lg:h-full lg:min-h-0"
       >
         <PlaygroundShell />
