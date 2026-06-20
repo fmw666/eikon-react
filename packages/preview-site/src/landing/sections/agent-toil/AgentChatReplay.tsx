@@ -94,7 +94,10 @@ export function AgentChatReplay({ inView: inViewProp }: AgentChatReplayProps = {
             aria-hidden="true"
             className="eikon-pulse-glow inline-block h-1.5 w-1.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgb(245_158_11/0.7)]"
           />
-          <span className="font-mono text-[11px] text-[var(--fg-3)]">
+          <span
+            key={cycle}
+            className="eikon-count-pop font-mono text-[11px] text-[var(--fg-3)]"
+          >
             {elapsed} · {tokens}
           </span>
         </div>
