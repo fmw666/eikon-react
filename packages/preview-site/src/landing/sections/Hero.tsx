@@ -30,6 +30,7 @@
  */
 
 import { CtaButton } from '../components/CtaButton';
+import { usePauseOffscreen } from '../hooks/usePauseOffscreen';
 import { useI18n } from '../theme/i18n';
 import { FindItPill } from './hero/FindItPill';
 import { HeroBackdrop } from './hero/HeroBackdrop';
@@ -46,9 +47,14 @@ export function Hero({
   onPrimaryCta: () => void;
 }) {
   const { t } = useI18n();
+  // Pause the backdrop grid-drift + terminal cursor blink once the hero is
+  // scrolled past (it has no content-visibility, so its loops would otherwise
+  // keep ticking the whole session).
+  const heroRef = usePauseOffscreen<HTMLElement>();
 
   return (
     <section
+      ref={heroRef}
       id={HERO_ANCHOR_ID}
       className="relative isolate overflow-hidden"
     >
