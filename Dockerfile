@@ -56,6 +56,13 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
 # replays only the build steps below, not the install layer.
 COPY . .
 
+# Absolute site URL baked into the canonical link + Open Graph/Twitter tags
+# at vite build time (see injectSiteUrl in vite.config.ts). Supplied by
+# fly.toml [build.args]; falls back to the placeholder default if unset, so
+# a build without it still succeeds (just with example.com URLs).
+ARG VITE_SITE_URL=https://eikon-react-preview.fly.dev
+ENV VITE_SITE_URL=$VITE_SITE_URL
+
 # Vite shell + tsup-bundled prod server. `build:all` does both in
 # sequence so a future bumping of either side stays in lock-step.
 RUN pnpm --filter @eikon/preview build:all
