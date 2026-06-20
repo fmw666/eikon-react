@@ -17,12 +17,16 @@
 
 import { type MouseEvent as ReactMouseEvent } from 'react';
 
+import { useReplayOnView } from '../../hooks/useReplayOnView';
 import { useI18n } from '../../theme/i18n';
 
 import { MEADOW_ANCHOR_ID } from './constants';
 
 export function HuntCard() {
   const { t } = useI18n();
+  // Each time the pill scrolls into view, replay a one-shot aura flare over
+  // the steady breathe — a quiet "notice me" toward the meadow easter egg.
+  const { ref, replayKey } = useReplayOnView<HTMLAnchorElement>();
 
   function onClick(e: ReactMouseEvent<HTMLAnchorElement>) {
     if (
@@ -45,6 +49,7 @@ export function HuntCard() {
 
   return (
     <a
+      ref={ref}
       href={`#${MEADOW_ANCHOR_ID}`}
       onClick={onClick}
       className="
@@ -65,6 +70,14 @@ export function HuntCard() {
       <span
         aria-hidden="true"
         className="eikon-hunt-aura pointer-events-none absolute inset-0 -z-10 rounded-full"
+      />
+
+      {/* One-shot flare, remounted on each view entry to replay (separate
+          layer from the aura so the spike never fights the breathe). */}
+      <span
+        key={replayKey}
+        aria-hidden="true"
+        className="eikon-hunt-flare pointer-events-none absolute inset-0 -z-10 rounded-full"
       />
 
       {/* Glass shimmer flash */}
