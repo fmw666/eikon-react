@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <!--
@@ -28,6 +28,45 @@
       content="black-translucent"
     />
     <title>Eikon-React · AI-ready React template</title>
+
+    <!--
+      Canonical + social cards. `__SITE_URL__` is replaced at build/dev time
+      by the eikon-inject-site-url plugin in vite.config.ts (driven by the
+      VITE_SITE_URL env var, with a placeholder default until a real domain
+      exists). Absolute URLs are required by crawlers that fetch OG tags
+      without running JS (Twitter, Slack, Facebook, …).
+
+      NOTE: og.svg is a vector placeholder. Twitter/Facebook do not render
+      SVG card images — export a 1200×630 PNG/JPG from public/og.svg and
+      point og:image / twitter:image at it before a production launch.
+    -->
+    <link rel="canonical" href="__SITE_URL__/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Eikon-React" />
+    <meta property="og:title" content="Eikon-React · AI-ready React template" />
+    <meta
+      property="og:description"
+      content="An AI-coding-agent-friendly React starter. Pick a platform + design, copy a prompt, ship."
+    />
+    <meta property="og:url" content="__SITE_URL__/" />
+    <meta property="og:image" content="__SITE_URL__/og.svg" />
+    <meta property="og:image:type" content="image/svg+xml" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Eikon-React — an AI-coding-agent-friendly React starter"
+    />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Eikon-React · AI-ready React template" />
+    <meta
+      name="twitter:description"
+      content="An AI-coding-agent-friendly React starter. Pick a platform + design, copy a prompt, ship."
+    />
+    <meta name="twitter:image" content="__SITE_URL__/og.svg" />
+
     <!--
       The theme toggle is currently hidden from the UI and the site
       always boots in dark. We hardcode the class here (instead of
@@ -37,6 +76,22 @@
     -->
     <script>
       document.documentElement.classList.add('dark');
+    </script>
+    <!--
+      Mirror resolveInitialLang() (theme-store.ts) before first paint so the
+      <html lang> matches the language the app actually boots in — a
+      returning visitor who picked Chinese gets lang="zh" immediately, and
+      everyone else keeps the static "en" default. The React layer re-asserts
+      this on every language switch; this just removes the first-paint /
+      no-JS / crawler mismatch.
+    -->
+    <script>
+      (function () {
+        try {
+          var l = localStorage.getItem('eikon.lang');
+          if (l === 'zh' || l === 'en') document.documentElement.lang = l;
+        } catch (e) {}
+      })();
     </script>
   </head>
   <body>
