@@ -6,8 +6,38 @@ import { defineConfig } from 'vite';
 
 import { previewBuildPlugin } from './server/middleware';
 
+/**
+ * Absolute base URL of the deployed site (NO trailing slash) — the single
+ * knob for the canonical link + Open Graph/Twitter tags in index.html.
+ * Set VITE_SITE_URL at build/deploy time; the placeholder default keeps the
+ * tags well-formed until a real domain exists. (index.html is static, so it
+ * can't read import.meta.env — hence the build-time token replacement below.)
+ */
+const SITE_URL = (
+  process.env.VITE_SITE_URL || 'https://eikon-react.example.com'
+).replace(/\/+$/, '');
+
+/**
+ * Replace the `__SITE_URL__` token in index.html with the resolved SITE_URL.
+ * `order: 'pre'` is load-bearing: it must run BEFORE Vite's core HTML asset
+ * pass, so that pass sees already-absolute `https://…` URLs (and leaves them
+ * alone) rather than the relative-looking `__SITE_URL__/…`, which it would
+ * otherwise base-prefix into a broken `/https://…` in canonical/og:image.
+ */
+function injectSiteUrl() {
+  return {
+    name: 'eikon-inject-site-url',
+    transformIndexHtml: {
+      order: 'pre' as const,
+      handler(html: string) {
+        return html.split('__SITE_URL__').join(SITE_URL);
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), previewBuildPlugin()],
+  plugins: [react(), tailwindcss(), previewBuildPlugin(), injectSiteUrl()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
