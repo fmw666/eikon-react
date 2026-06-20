@@ -29,6 +29,13 @@
   --color-brand-800: oklch(0.35 0.04 235);
   --color-brand-900: oklch(0.27 0.03 235);
 
+  /* Font strategy: NO web fonts are downloaded. 'Inter' / 'JetBrains Mono'
+     are used only if the visitor already has them installed locally,
+     otherwise the stack falls straight through to the platform system fonts.
+     This is intentional — zero font payload, no FOIT/FOUT, instant text — so
+     there is deliberately no @font-face / preconnect / font-display here. If
+     a forced-brand-font look is ever required, self-host a subset woff2 with
+     `font-display: swap`; until then system-first is the performant default. */
   --font-sans:
     'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial,
     sans-serif;

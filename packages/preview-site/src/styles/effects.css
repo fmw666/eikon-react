@@ -245,3 +245,23 @@
     display: none;
   }
 }
+
+/* ------------------------------------------------------------------
+ * data-eikon-paused — off-screen animation gate
+ *
+ * usePauseOffscreen toggles `data-eikon-paused="true"` on a section root
+ * once it scrolls out of view. We pause every CSS animation in the
+ * subtree (elements + ::before/::after) so ambient infinite loops don't
+ * keep the compositor awake for content the visitor can't see.
+ * `content-visibility: auto` only skips paint — it does NOT pause the
+ * timeline — so this attribute is what actually halts the motion.
+ * Only `animation` is affected; transitions/interactions are untouched.
+ * ------------------------------------------------------------------ */
+[data-eikon-paused='true'],
+[data-eikon-paused='true']::before,
+[data-eikon-paused='true']::after,
+[data-eikon-paused='true'] *,
+[data-eikon-paused='true'] *::before,
+[data-eikon-paused='true'] *::after {
+  animation-play-state: paused !important;
+}

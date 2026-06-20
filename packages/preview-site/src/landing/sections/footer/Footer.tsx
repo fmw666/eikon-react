@@ -73,6 +73,7 @@ import {
 } from 'react';
 
 import { isGithubConfigured, SITE } from '@/lib/site-config';
+import { usePauseOffscreen } from '../../hooks/usePauseOffscreen';
 import { useI18n } from '../../theme/i18n';
 
 import { HERO_TOP_ID, MEADOW_ANCHOR_ID } from './constants';
@@ -92,6 +93,10 @@ export function Footer() {
   const { t } = useI18n();
   const containerRef = useRef<HTMLElement | null>(null);
   const spotlightRef = useRef<HTMLDivElement | null>(null);
+  // Pause the footer's ambient loops (shine, status pulse, hunt aura/sway/
+  // glass) while it's off-screen. content-visibility skips its paint but not
+  // the animation timeline, so this is what actually stops the motion.
+  usePauseOffscreen(containerRef);
   const [footerLit, setFooterLit] = useState(false);
   // `meadowActivated` and `lightActive` were previously toggled via
   // `el.classList.add/remove(...)` directly on the footer DOM. That was a
