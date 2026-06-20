@@ -130,10 +130,15 @@ export function PromptOutput({ compact = false }: PromptOutputProps = {}) {
             }}
           />
         )}
+        {/* Keyed on `mode` so switching Prompt ↔ CLI remounts the block and
+            plays a quick swap-in — the copied artifact changes intentionally
+            rather than snapping. Param edits keep `mode` stable, so typing in
+            the playground never re-triggers the fade. */}
         <pre
+          key={mode}
           aria-label={mode === 'prompt' ? 'prompt' : 'cli-command'}
           className={
-            'relative m-0 h-full min-h-0 overflow-auto whitespace-pre-wrap break-words font-mono tracking-[-0.01em] text-[var(--fg-2)] selection:bg-brand-400/20 ' +
+            'eikon-swap-in relative m-0 h-full min-h-0 overflow-auto whitespace-pre-wrap break-words font-mono tracking-[-0.01em] text-[var(--fg-2)] selection:bg-brand-400/20 ' +
             (compact ? 'px-4 py-3 text-[13px] leading-[1.85]' : 'max-h-[420px] px-4 py-3.5 text-[13px] leading-[1.8] sm:px-5 sm:py-4 sm:text-sm')
           }
         >
@@ -238,12 +243,19 @@ function CopyButton({
             : 'border-[var(--border-1)] bg-[var(--surface-1)] text-[var(--fg-2)] hover:border-[var(--border-2)] hover:text-[var(--fg-1)]')
       }
     >
-      {state === 'copied' ? (
-        <CheckIcon className="h-3.5 w-3.5" />
-      ) : (
-        <ClipboardIcon className="h-3.5 w-3.5" />
-      )}
-      <span>{text}</span>
+      {/* Keyed on `state` so the icon + label remount and play a small
+          swap-in each time the button flips Copy → Copied! → Copy, making
+          the outcome read as a deliberate change rather than an instant
+          blink. The button's own border/bg still cross-fades via the
+          `transition` utility. */}
+      <span key={state} className="eikon-swap-in inline-flex items-center gap-1.5">
+        {state === 'copied' ? (
+          <CheckIcon className="h-3.5 w-3.5" />
+        ) : (
+          <ClipboardIcon className="h-3.5 w-3.5" />
+        )}
+        <span>{text}</span>
+      </span>
     </button>
   );
 }

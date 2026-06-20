@@ -65,7 +65,20 @@
   font-size: clamp(2.5rem, 14vw, 11rem);
   line-height: 0.85;
   white-space: nowrap;
-  background: linear-gradient(180deg, var(--fg-1) 0%, var(--fg-1) 35%, transparent 95%);
+  /* Two clipped layers: (1) a brand shine band parked off-canvas right
+     until a footer hover sweeps it across; (2) the ghost wordmark's
+     vertical fade-to-transparent. Only layer (1)'s position animates, so
+     the resting look is byte-for-byte the original fade. */
+  background:
+    linear-gradient(90deg, transparent 40%, var(--color-brand-400) 50%, transparent 60%),
+    linear-gradient(180deg, var(--fg-1) 0%, var(--fg-1) 35%, transparent 95%);
+  background-size:
+    250% 100%,
+    100% 100%;
+  background-position:
+    150% 0,
+    0 0;
+  background-repeat: no-repeat;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -75,12 +88,29 @@
   user-select: none;
 }
 
+/* One brand sweep across the glyphs, played once when the footer is
+   hovered. Drives only the shine layer (first position pair); the
+   vertical fade (second pair) is pinned so the ghost shape never moves. */
+@keyframes eikon-footer-wordmark-shine {
+  from {
+    background-position:
+      150% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      -80% 0,
+      0 0;
+  }
+}
+
 /* Hover-only "reward" — gated so touch viewports don’t sit at the
    dimmer opacity forever (touch never fires `:hover`). On touch,
    we baseline at the brighter 0.18 instead. */
 @media (hover: hover) {
   .group\/footer:hover .eikon-footer-wordmark {
     opacity: 0.18;
+    animation: eikon-footer-wordmark-shine 1.1s cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 @media (hover: none) {
@@ -92,6 +122,9 @@
 @media (prefers-reduced-motion: reduce) {
   .eikon-footer-wordmark {
     transition: none;
+  }
+  .group\/footer:hover .eikon-footer-wordmark {
+    animation: none;
   }
 }
 
@@ -146,6 +179,31 @@
   background: radial-gradient(circle at 24% 28%, var(--accent-glow), transparent 65%);
   opacity: 0.35;
   animation: eikon-hunt-aura-pulse 5.5s ease-in-out infinite;
+}
+
+/* One-shot "notice me" flare layered over the steady aura, replayed each
+   time the pill scrolls into view (see useReplayOnView in HuntCard). A
+   separate element from `.eikon-hunt-aura` so the flare's brief spike
+   never fights the aura's eternal breathe on the same property. */
+@keyframes eikon-hunt-flare {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  35% {
+    opacity: 0.7;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+.eikon-hunt-flare {
+  background: radial-gradient(circle at 24% 28%, var(--accent-glow), transparent 60%);
+  opacity: 0;
+  animation: eikon-hunt-flare 900ms ease-out;
 }
 
 @keyframes eikon-hunt-icon-sway {
@@ -228,6 +286,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .eikon-hunt-aura,
+  .eikon-hunt-flare,
   .eikon-hunt-icon,
   .eikon-hunt-glass::before {
     animation: none;
@@ -239,6 +298,7 @@
 
 @media (prefers-reduced-data: reduce) {
   .eikon-hunt-aura,
+  .eikon-hunt-flare,
   .eikon-hunt-icon,
   .eikon-hunt-glass::before {
     animation: none;

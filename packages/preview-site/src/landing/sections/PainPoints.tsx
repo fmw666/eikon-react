@@ -19,6 +19,7 @@ import { Icon } from '@iconify/react';
 import { type ReactNode } from 'react';
 
 import '../icons';
+import { Reveal } from '../components/Reveal';
 import { useI18n, type I18nKey } from '../theme/i18n';
 
 interface Pain {
@@ -74,20 +75,26 @@ export function PainPoints() {
         </p>
       </div>
 
+      {/* Each card reveals on its own short delay so the row cascades
+          left→right on scroll instead of arriving as one block. The Reveal
+          wrapper carries the entrance transform; the card keeps its own
+          hover-lift transform (separate elements, no conflict). h-full on
+          both keeps the grid's equal-height cards. */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {PAINS.map((p) => (
-          <PainCard
-            key={p.titleKey}
-            icon={
-              <Icon
-                icon={p.icon}
-                className="h-5 w-5"
-                aria-hidden="true"
-              />
-            }
-            title={t(p.titleKey)}
-            desc={t(p.descKey)}
-          />
+        {PAINS.map((p, idx) => (
+          <Reveal key={p.titleKey} delay={idx * 70} className="h-full">
+            <PainCard
+              icon={
+                <Icon
+                  icon={p.icon}
+                  className="h-5 w-5"
+                  aria-hidden="true"
+                />
+              }
+              title={t(p.titleKey)}
+              desc={t(p.descKey)}
+            />
+          </Reveal>
         ))}
       </div>
     </section>
@@ -104,7 +111,7 @@ function PainCard({
   desc: string;
 }) {
   return (
-    <div className="eikon-shimmer-hover group/card rounded-xl border border-[var(--border-1)] bg-gradient-to-b from-[var(--surface-1)] to-[var(--surface-0)] p-5 shadow-[0_1px_3px_rgb(0_0_0/0.06),0_8px_24px_-8px_rgb(0_0_0/0.1)] transition-all duration-200 hover:-translate-y-1 hover:border-[var(--border-2)] hover:shadow-[0_2px_6px_rgb(0_0_0/0.08),0_16px_40px_-8px_rgb(0_0_0/0.16)] sm:p-6">
+    <div className="eikon-shimmer-hover group/card h-full rounded-xl border border-[var(--border-1)] bg-gradient-to-b from-[var(--surface-1)] to-[var(--surface-0)] p-5 shadow-[0_1px_3px_rgb(0_0_0/0.06),0_8px_24px_-8px_rgb(0_0_0/0.1)] transition-all duration-200 hover:-translate-y-1 hover:border-[var(--border-2)] hover:shadow-[0_2px_6px_rgb(0_0_0/0.08),0_16px_40px_-8px_rgb(0_0_0/0.16)] sm:p-6">
       <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-brand-500/20 bg-brand-500/5 text-[var(--fg-3)] shadow-[inset_0_1px_0_rgb(255_255_255/0.04)] transition-all duration-200 group-hover/card:border-brand-500/35 group-hover/card:text-brand-500 group-hover/card:shadow-[0_0_12px_var(--accent-glow)]">
         {icon}
       </span>

@@ -43,6 +43,14 @@
   animation: eikon-gradient-shift 5s linear infinite;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .eikon-active-border {
+    /* Hold the lit gradient at its resting position — the active card
+       keeps its brand-coloured border, just without the sweep. */
+    animation: none;
+  }
+}
+
 /* ------------------------------------------------------------------
  * eikon-conic-border — rotating conic gradient frame
  *

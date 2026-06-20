@@ -28,6 +28,7 @@
 import { Icon } from '@iconify/react';
 
 import '../icons';
+import { Reveal } from '../components/Reveal';
 import { useI18n, type I18nKey } from '../theme/i18n';
 
 interface LogoSpec {
@@ -106,12 +107,22 @@ export function TechStackWall() {
       {/* Marquee */}
       <Marquee logos={ALL_LOGOS} />
 
-      {/* Tier grid */}
+      {/* Tier grid — each tier reveals on a short stagger so the four
+          columns ripple in on scroll rather than snapping in together.
+          h-full on the Reveal wrapper + Tier keeps the cards equal-height. */}
       <div className="mt-14 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <Tier titleKey="stack.tier.core" logos={CORE} />
-        <Tier titleKey="stack.tier.state" logos={STATE} />
-        <Tier titleKey="stack.tier.quality" logos={QUALITY} />
-        <Tier titleKey="stack.tier.platform" logos={PLATFORM} />
+        <Reveal delay={0} className="h-full">
+          <Tier titleKey="stack.tier.core" logos={CORE} />
+        </Reveal>
+        <Reveal delay={50} className="h-full">
+          <Tier titleKey="stack.tier.state" logos={STATE} />
+        </Reveal>
+        <Reveal delay={100} className="h-full">
+          <Tier titleKey="stack.tier.quality" logos={QUALITY} />
+        </Reveal>
+        <Reveal delay={150} className="h-full">
+          <Tier titleKey="stack.tier.platform" logos={PLATFORM} />
+        </Reveal>
       </div>
     </section>
   );
@@ -187,7 +198,7 @@ function Tier({
 }) {
   const { t } = useI18n();
   return (
-    <div className="rounded-xl border border-[var(--border-1)] bg-gradient-to-b from-[var(--surface-1)] to-[var(--surface-0)] p-5 shadow-[0_1px_3px_rgb(0_0_0/0.06),0_6px_20px_-6px_rgb(0_0_0/0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--border-2)] hover:shadow-[0_2px_6px_rgb(0_0_0/0.08),0_12px_32px_-6px_rgb(0_0_0/0.14)]">
+    <div className="h-full rounded-xl border border-[var(--border-1)] bg-gradient-to-b from-[var(--surface-1)] to-[var(--surface-0)] p-5 shadow-[0_1px_3px_rgb(0_0_0/0.06),0_6px_20px_-6px_rgb(0_0_0/0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--border-2)] hover:shadow-[0_2px_6px_rgb(0_0_0/0.08),0_12px_32px_-6px_rgb(0_0_0/0.14)]">
       <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[var(--fg-3)]">
         <span className="inline-block h-1 w-1 rounded-full bg-brand-500 shadow-[0_0_6px_var(--accent-glow)]" />
         {t(titleKey)}

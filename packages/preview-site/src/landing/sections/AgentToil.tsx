@@ -43,6 +43,7 @@
 import { useRef, type CSSProperties, type ReactNode } from 'react';
 
 import { Reveal } from '../components/Reveal';
+import { useReplayOnView } from '../hooks/useReplayOnView';
 import { useI18n } from '../theme/i18n';
 import { AgentChatReplay } from './agent-toil/AgentChatReplay';
 import { useInView } from './agent-toil/use-in-view';
@@ -227,21 +228,31 @@ export function AgentToil() {
  * BOTH the light and dark band. The span is `isolate` so the underline pseudo
  * (-z-10) sits behind the glyphs, not behind the column.
  *
+ * The sweep RESTARTS each time the headline scrolls into view (up or down)
+ * via useReplayOnView — the same "catch the shine from its start" beat as the
+ * QuoteStrip — so it's a single play, not an ambient `infinite` loop running
+ * on its own clock. The observed wrapper is a STABLE span; only the inner
+ * gradient span is keyed/remounted, so a replay never detaches the observer.
+ *
  * `eikon-text-shimmer` has NO built-in reduced-motion guard in this repo, so
  * `motion-reduce:[animation:none]` is load-bearing — it stops the sweep while
  * the (now static) gradient + underline keep the emphasis intact.
  */
 function EmphPhrase({ children }: { children: ReactNode }) {
+  const { ref, replayKey } = useReplayOnView<HTMLSpanElement>();
   return (
-    <span
-      className="relative isolate inline-block whitespace-nowrap bg-clip-text font-semibold text-transparent [animation:eikon-text-shimmer_8s_infinite] after:absolute after:inset-x-[-0.06em] after:bottom-[0.06em] after:-z-10 after:h-[0.14em] after:rounded-[1px] after:bg-brand-500/25 after:content-[''] motion-reduce:[animation:none]"
-      style={{
-        backgroundImage:
-          'linear-gradient(90deg, var(--color-brand-500) 0%, var(--color-brand-300) 22%, var(--color-brand-500) 44%, var(--color-brand-500) 100%)',
-        backgroundSize: '250% 100%',
-      }}
-    >
-      {children}
+    <span ref={ref} className="inline-block">
+      <span
+        key={replayKey}
+        className="relative isolate inline-block whitespace-nowrap bg-clip-text font-semibold text-transparent [animation:eikon-text-shimmer_8s] after:absolute after:inset-x-[-0.06em] after:bottom-[0.06em] after:-z-10 after:h-[0.14em] after:rounded-[1px] after:bg-brand-500/25 after:content-[''] motion-reduce:[animation:none]"
+        style={{
+          backgroundImage:
+            'linear-gradient(90deg, var(--color-brand-500) 0%, var(--color-brand-300) 22%, var(--color-brand-500) 44%, var(--color-brand-500) 100%)',
+          backgroundSize: '250% 100%',
+        }}
+      >
+        {children}
+      </span>
     </span>
   );
 }

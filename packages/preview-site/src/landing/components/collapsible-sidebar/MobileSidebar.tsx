@@ -108,15 +108,21 @@ function MobileAccordionSection({
         />
       </button>
       {open && (
+        // Outer grid animates its single row 0fr → 1fr (eikon-accordion-body)
+        // so the body slides open to its exact content height instead of
+        // popping in; the inner `overflow-hidden` clips the sliding content.
         <div
           id={`${section.id}-mobile-body`}
-          // Body sits inside the same rounded card. Top border
-          // gives a visual seam between header and body without
-          // adding chrome that competes with the workbench card
-          // that contains us.
-          className="border-t border-[var(--border-1)]/60 px-4 py-4"
+          className="eikon-accordion-body grid"
         >
-          {section.children}
+          {/* Body sits inside the same rounded card. Top border gives a
+              visual seam between header and body without adding chrome that
+              competes with the workbench card that contains us. min-h-0 lets
+              the grid row collapse to 0fr (grid items default to min-height
+              auto, which would otherwise block the slide). */}
+          <div className="min-h-0 overflow-hidden border-t border-[var(--border-1)]/60 px-4 py-4">
+            {section.children}
+          </div>
         </div>
       )}
     </section>
