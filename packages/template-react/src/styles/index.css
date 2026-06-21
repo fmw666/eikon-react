@@ -4566,6 +4566,356 @@
 }
 /* @eikon:variant(design=pixel) end */
 
+/* @eikon:variant(design=evopi) begin */
+/* EvoPi — soft pastel companion (kawaii-pop). A friendly "self-evolving
+ * assistant" skin: a multi-pastel CANDY palette — mint primary, soft pink,
+ * butter yellow, lavender, sky — over warm lavender-cream paper, wrapped in
+ * the brutalist hard-outline chassis but ROUNDED everywhere (chunky dark
+ * "sticker" borders + generous radii + capsule controls). Depth is a hard
+ * flat-bottom LEDGE shadow (no blur) in a soft mauve-gray, with a bouncy
+ * press: hover lifts the surface and grows the ledge, active sinks it flat.
+ * Rounded display type (Baloo 2) over a rounded body face (Nunito) carries
+ * the soft voice; CJK is covered by Noto Sans SC so a Chinese product UI
+ * (the EvoPi reference) stays on-face. A faint graph-paper grid sits behind
+ * everything. Dark mode is a cosy deep-plum night — never cold black — with
+ * the outline + ledge flipped light so the chassis still reads. Self-authored
+ * aesthetic; sibling to the cyan `evomap` product preset. Baloo 2 + Nunito +
+ * Noto Sans SC are SIL OFL fonts loaded in index.html behind the variant
+ * marker; all fall back to PingFang / system rounded where Google Fonts is
+ * blocked. */
+:root.design-evopi {
+  --color-background: oklch(0.97 0.012 320); /* warm lavender-cream paper */
+  --color-foreground: oklch(0.27 0.02 305); /* soft charcoal-violet ink */
+  --color-card: oklch(1 0 0);
+  --color-card-foreground: oklch(0.27 0.02 305);
+  --color-muted: oklch(0.95 0.015 330); /* pale pink-lavender wash */
+  --color-muted-foreground: oklch(0.5 0.025 310);
+  --color-border: oklch(0.27 0.02 305); /* chunky dark sticker outline */
+  --color-input: oklch(1 0 0);
+  --color-primary: oklch(0.86 0.1 162); /* candy mint — the brand signal */
+  --color-primary-foreground: oklch(0.27 0.02 305); /* ink on mint */
+  --color-secondary: oklch(0.9 0.06 350); /* soft pink */
+  --color-secondary-foreground: oklch(0.27 0.02 305);
+  /* Accent is the shadcn hover/highlighted-row tint — a pale pink WASH, not a
+   * fill, so a hovered row blushes rather than floods. The candy pop comes
+   * from the primary/secondary fills + the ledge press, not from accent. */
+  --color-accent: oklch(0.93 0.04 348);
+  --color-accent-foreground: oklch(0.27 0.02 305);
+  --color-destructive: oklch(0.66 0.17 18); /* soft coral */
+  --color-destructive-foreground: oklch(0.99 0 0);
+  --color-ring: oklch(0.72 0.13 168); /* clear mint focus — visible halo */
+
+  /* State colours — pastel candy fills with ink labels (the UI speaks in
+   * colour, not muted whispers). */
+  --color-success: oklch(0.8 0.13 152); /* leaf mint */
+  --color-success-foreground: oklch(0.27 0.02 305);
+  --color-warning: oklch(0.89 0.11 92); /* butter yellow */
+  --color-warning-foreground: oklch(0.27 0.02 305);
+  --color-info: oklch(0.78 0.09 290); /* lavender */
+  --color-info-foreground: oklch(0.27 0.02 305);
+
+  /* Chunky, friendly radii. --radius-md is tuned so the h-9 (36px) controls
+   * (Button / Input / Select trigger / Tabs) round into full CAPSULES — the
+   * reference's signature pill — while larger panels read as generous rounded
+   * corners. Cards / dialogs use the bigger --radius-lg. */
+  --radius-lg: 1.5rem;
+  --radius-md: 1.15rem;
+  --radius-sm: 0.85rem;
+
+  /* Rounded display over a rounded body — Baloo 2 for the bubbly headlines,
+   * Nunito for friendly body copy, Noto Sans SC carrying CJK so a Chinese UI
+   * stays on-face. Loaded in index.html behind the variant marker; falls back
+   * to PingFang / system rounded on networks that block Google Fonts. */
+  --font-sans:
+    'Nunito', 'Noto Sans SC', -apple-system, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', ui-rounded, system-ui, sans-serif;
+  --font-display:
+    'Baloo 2', 'Nunito', 'Noto Sans SC', -apple-system, 'PingFang SC',
+    'Hiragino Sans GB', ui-rounded, system-ui, sans-serif;
+
+  /* Generous density + heavier weights so the rounded face reads warm. */
+  --spacing: 0.27rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.6rem;
+  --font-weight-medium: 600;
+  --font-weight-semibold: 700;
+  --font-weight-bold: 800;
+  --tracking-tight: 0em;
+
+  /* Signature hard flat-bottom LEDGE (no blur) — the "pressable" depth, in a
+   * soft mauve-gray so it reads as a gentle cast shadow on pastel surfaces,
+   * not a harsh black slab. */
+  --shadow-sm: 0 3px 0 0 oklch(0.72 0.06 322);
+  --shadow-md: 0 4px 0 0 oklch(0.72 0.06 322);
+  --shadow-lg: 0 6px 0 0 oklch(0.72 0.06 322);
+  --shadow-xl: 0 9px 0 0 oklch(0.72 0.06 322);
+
+  /* The press interaction. Surfaces rest on a ledge; hover lifts them up and
+   * grows the ledge to 6px; active sinks onto a 1px stub — the reference's
+   * "tap a soft button" feel. Paired with the translate rules below. */
+  --surface-hover-shadow: 0 6px 0 0 oklch(0.72 0.06 322);
+  --surface-active-shadow: 0 1px 0 0 oklch(0.72 0.06 322);
+
+  /* Thick, friendly outlines around surfaces; no backdrop/inset/ring. */
+  --surface-border-width: 2.5px;
+  --surface-backdrop: none;
+  --surface-inset-shadow: none;
+  --surface-ring-width: 0px;
+
+  /* Bouncy motion — overshoot easing for the springy hand-held feel. */
+  --ease-out: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-in-out: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --duration-normal: 220ms;
+
+  /* Focus halo — chunky mint ring with a paper offset gap. */
+  --ring-width: 3px;
+  --ring-offset-width: 2px;
+  --ring-offset-color: oklch(0.97 0.012 320);
+
+  /* Sidebar — white chrome with the ink outline; the active item flips to a
+   * mint pill with ink ink-label (matches the reference's selected row). */
+  --color-sidebar: oklch(1 0 0);
+  --color-sidebar-foreground: oklch(0.27 0.02 305);
+  --color-sidebar-primary: oklch(0.86 0.1 162);
+  --color-sidebar-primary-foreground: oklch(0.27 0.02 305);
+  --color-sidebar-accent: oklch(0.86 0.1 162);
+  --color-sidebar-accent-foreground: oklch(0.27 0.02 305);
+  --color-sidebar-border: oklch(0.27 0.02 305);
+
+  /* Chart — the five candy hues (mint / pink / butter / lavender / sky). */
+  --chart-1: oklch(0.86 0.1 162);
+  --chart-2: oklch(0.84 0.09 350);
+  --chart-3: oklch(0.89 0.11 92);
+  --chart-4: oklch(0.8 0.09 290);
+  --chart-5: oklch(0.82 0.08 235);
+
+  --scrollbar-size: 12px;
+  --scrollbar-thumb: oklch(0.86 0.06 330); /* soft pink-lavender */
+  --scrollbar-thumb-hover: oklch(0.72 0.1 330);
+  --scrollbar-thumb-radius: 1rem;
+  --scrollbar-thumb-border: 3px;
+}
+.dark.design-evopi {
+  /* Cosy plum night — warm deep aubergine, never cold black. Outline + ledge
+   * flip light/dark so the rounded sticker chassis still reads. */
+  --color-background: oklch(0.2 0.03 312);
+  --color-foreground: oklch(0.94 0.012 320);
+  --color-card: oklch(0.26 0.035 308);
+  --color-card-foreground: oklch(0.94 0.012 320);
+  --color-muted: oklch(0.3 0.035 312);
+  --color-muted-foreground: oklch(0.78 0.02 320);
+  --color-border: oklch(0.92 0.015 320); /* light outline at night */
+  --color-input: oklch(0.26 0.035 308);
+  --color-primary: oklch(0.82 0.12 162);
+  --color-primary-foreground: oklch(0.2 0.03 312);
+  --color-secondary: oklch(0.78 0.08 350);
+  --color-secondary-foreground: oklch(0.2 0.03 312);
+  --color-accent: oklch(0.36 0.05 348); /* deeper pink hover-row in the dark */
+  --color-accent-foreground: oklch(0.94 0.012 320);
+  --color-destructive: oklch(0.64 0.18 20);
+  --color-destructive-foreground: oklch(0.98 0 0);
+  --color-ring: oklch(0.78 0.12 168);
+
+  --color-success: oklch(0.8 0.13 152);
+  --color-success-foreground: oklch(0.2 0.03 312);
+  --color-warning: oklch(0.86 0.12 92);
+  --color-warning-foreground: oklch(0.2 0.03 312);
+  --color-info: oklch(0.78 0.09 290);
+  --color-info-foreground: oklch(0.2 0.03 312);
+
+  /* Ledge goes deep-plum at night. */
+  --shadow-sm: 0 3px 0 0 oklch(0.12 0.02 312);
+  --shadow-md: 0 4px 0 0 oklch(0.12 0.02 312);
+  --shadow-lg: 0 6px 0 0 oklch(0.12 0.02 312);
+  --shadow-xl: 0 9px 0 0 oklch(0.12 0.02 312);
+  --surface-hover-shadow: 0 6px 0 0 oklch(0.12 0.02 312);
+  --surface-active-shadow: 0 1px 0 0 oklch(0.12 0.02 312);
+
+  --ring-offset-color: oklch(0.2 0.03 312);
+
+  --color-sidebar: oklch(0.24 0.035 308);
+  --color-sidebar-foreground: oklch(0.94 0.012 320);
+  --color-sidebar-primary: oklch(0.82 0.12 162);
+  --color-sidebar-primary-foreground: oklch(0.2 0.03 312);
+  --color-sidebar-accent: oklch(0.82 0.12 162);
+  --color-sidebar-accent-foreground: oklch(0.2 0.03 312);
+  --color-sidebar-border: oklch(0.92 0.015 320);
+
+  --scrollbar-thumb: oklch(0.42 0.05 320);
+  --scrollbar-thumb-hover: oklch(0.58 0.06 330);
+}
+
+/* Faint graph-paper grid behind everything — a tone-on-tone lavender field
+ * evoking the reference's gridded workbench, kept low-opacity so white cards
+ * and ink text stay crisp on top. */
+:root.design-evopi body {
+  background-image:
+    linear-gradient(
+      to right,
+      oklch(0.5 0.03 310 / 0.06) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      oklch(0.5 0.03 310 / 0.06) 1px,
+      transparent 1px
+    );
+  background-size: 22px 22px;
+  font-weight: 500;
+}
+.dark.design-evopi body {
+  background-image:
+    linear-gradient(to right, oklch(0.95 0.01 320 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, oklch(0.95 0.01 320 / 0.05) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root.design-evopi *,
+  .dark.design-evopi * {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* --- Component-level fidelity (the rounded sticker chassis) ----------------
+ * Design-scoped overrides — they ship ONLY when evopi survives strip-features
+ * and ride on top of the shared Tailwind utilities the primitives emit. */
+
+/* Bold, friendly headlines on the rounded display face. */
+:root.design-evopi h1,
+:root.design-evopi h2,
+:root.design-evopi h3,
+:root.design-evopi .app-page-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: var(--tracking-tight);
+}
+
+/* Chunky button labels. */
+:root.design-evopi button {
+  font-weight: 700;
+}
+
+/* Nav chrome — white sidebar with the ink outline + a soft ledge. */
+:root.design-evopi .app-nav-shell {
+  border-width: 2.5px;
+  border-color: var(--color-sidebar-border);
+  background: var(--color-sidebar);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Rounded, springy nav items + bouncy press. */
+:root.design-evopi .app-nav-link,
+:root.design-evopi .app-nav-action,
+:root.design-evopi .app-bottom-nav-link {
+  border-radius: var(--radius-md);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+:root.design-evopi .app-nav-link:hover,
+:root.design-evopi .app-nav-action:hover,
+:root.design-evopi .app-bottom-nav-link:hover {
+  background: var(--color-accent);
+}
+
+/* Active nav item — the signature mint pill with ink outline + ledge. */
+:root.design-evopi .app-nav-link-active,
+:root.design-evopi .app-bottom-nav-link-active {
+  background: var(--color-sidebar-accent);
+  color: var(--color-sidebar-accent-foreground);
+  border: 2.5px solid var(--color-sidebar-border);
+  box-shadow: var(--shadow-sm);
+  font-weight: 800;
+}
+
+/* Badges — full candy pills with the ink outline, pastel per variant. */
+:root.design-evopi .app-badge {
+  border-radius: var(--radius-full);
+  border-width: 2px;
+  border-color: var(--color-border);
+  background: var(--color-card);
+}
+:root.design-evopi .app-badge[data-variant='default'],
+:root.design-evopi .app-badge[data-variant='info'] {
+  background: var(--color-info);
+  color: var(--color-info-foreground);
+}
+:root.design-evopi .app-badge[data-variant='success'] {
+  background: var(--color-success);
+  color: var(--color-success-foreground);
+}
+:root.design-evopi .app-badge[data-variant='warning'] {
+  background: var(--color-warning);
+  color: var(--color-warning-foreground);
+}
+:root.design-evopi .app-badge[data-variant='destructive'] {
+  background: var(--color-destructive);
+  color: var(--color-destructive-foreground);
+}
+
+/* Cards — the signature chunky "sticker" surface: thick ink outline, big
+ * rounded corners, and the hard flat-bottom ledge. The Card primitive emits
+ * `[data-slot="card"]` with a plain 1px `border` + `rounded-xl`, so we retint
+ * the border WIDTH / RADIUS here (a fixed-width utility can't read
+ * `--surface-border-width`) and force the ledge so cards read as outlined
+ * stickers rather than hairline panels. */
+:root.design-evopi [data-slot='card'] {
+  border-width: 2.5px;
+  border-color: var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+/* Buttons + Link-buttons get the rounded sticker treatment: thick ink
+ * outline, a resting ledge, and the bouncy press (hover lifts + grows the
+ * ledge, active sinks it flat). Targets the buttonVariants base classes
+ * (`inline-flex` + `whitespace-nowrap`) so it catches BOTH real <button>s and
+ * Link-styled <a>s regardless of which element renders. `:not(.bg-transparent)`
+ * keeps the FILLED variants (default / secondary / destructive) in scope while
+ * leaving ghost / link text-buttons flat; the `outline` variant already
+ * carries its own 2.5px border + hover ledge from the primitive. */
+:root.design-evopi button {
+  border-radius: var(--radius-md);
+}
+:root.design-evopi
+  :is(button, a, [role='button']).inline-flex.whitespace-nowrap:not(.bg-transparent) {
+  border: 2.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+:root.design-evopi
+  :is(button, a, [role='button']).inline-flex.whitespace-nowrap:not(.bg-transparent):hover {
+  opacity: 1;
+  transform: translateY(-2px);
+  box-shadow: var(--surface-hover-shadow);
+}
+:root.design-evopi
+  :is(button, a, [role='button']).inline-flex.whitespace-nowrap:not(.bg-transparent):active {
+  transform: translateY(1px);
+  box-shadow: var(--surface-active-shadow);
+}
+
+/* Inputs / textareas / selects — rounded with the ink outline + a small
+ * ledge so they read like the reference's chunky fields. */
+:root.design-evopi input:not([type='checkbox']):not([type='radio']):not([type='range']),
+:root.design-evopi textarea,
+:root.design-evopi select {
+  border-width: 2px;
+  border-color: var(--color-foreground);
+  background-color: var(--color-card);
+  box-shadow: 0 3px 0 0 oklch(0.72 0.06 322);
+}
+.dark.design-evopi input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.dark.design-evopi textarea,
+.dark.design-evopi select {
+  border-color: var(--color-border);
+  background-color: var(--color-input);
+  box-shadow: 0 3px 0 0 oklch(0.12 0.02 312);
+}
+/* @eikon:variant(design=evopi) end */
+
 /* --- layout axis -----------------------------------------------------------
  * Each layout (stacked / sidebar / topbar-sidebar / centered) is its own
  * top-level component file under src/app/layouts/, so layout-specific

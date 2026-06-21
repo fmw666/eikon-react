@@ -59,6 +59,7 @@ const VARIANT_CHOICES = {
     'animal-crossing',
     'evomap',
     'pixel',
+    'evopi',
   ] as const,
   layout: [
     'stacked',
