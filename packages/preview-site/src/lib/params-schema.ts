@@ -130,6 +130,7 @@ export const PARAMS = [
       'animal-crossing',
       'evomap',
       'pixel',
+      'evopi',
     ],
     default: 'default',
     cliFlag: 'design',
@@ -157,6 +158,7 @@ export const PARAMS = [
       'animal-crossing': 'Animal Crossing (mint teal + parchment)',
       evomap: 'EvoMap (agent economy cyan)',
       pixel: 'Pixel Pop (8-bit pastel arcade)',
+      evopi: 'EvoPi (soft pastel companion)',
     },
   },
   {

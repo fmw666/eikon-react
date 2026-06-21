@@ -105,6 +105,23 @@
       rel="stylesheet"
     />
     <!-- @eikon:variant(design=pixel) end -->
+    <!-- @eikon:variant(design=evopi) begin -->
+    <!--
+      EvoPi's rounded voice: Baloo 2 (bubbly rounded display headlines) over
+      Nunito (friendly rounded body), with Noto Sans SC carrying CJK so the
+      Chinese product UI the preset is modelled on stays on-face. Loaded only
+      when the evopi design block survives scaffold stripping; all three fall
+      back to PingFang / system rounded on networks that block Google Fonts —
+      see --font-display / --font-sans in src/styles/index.css. Weights
+      400–800 so body=500, buttons=700, and the chunky titles=800 all resolve.
+    -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <!-- @eikon:variant(design=evopi) end -->
     <title>Eikon App</title>
     <script>
       (function () {

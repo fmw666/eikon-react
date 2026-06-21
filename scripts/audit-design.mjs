@@ -824,6 +824,53 @@ const SPECS = {
       ),
     ],
   },
+
+  evopi: {
+    label: 'EvoPi (soft pastel companion)',
+    inspiration: 'Kawaii-pop self-evolving assistant (self-authored)',
+    anchors: { primary: '#9ce0c0', background: '#f4f0f7' },
+    voice: [
+      check('round-font', '圆体字体栈 (Nunito / Baloo 2)', 2, (c) =>
+        bool(
+          /Nunito|Baloo/i.test(c.fontSans),
+          `font-sans=${short(c.fontSans)}`
+        )
+      ),
+      check('display-font', '圆润气泡标题字体 (Baloo 2)', 1, (c) =>
+        bool(
+          /Baloo/i.test(c.L['--font-display'] || ''),
+          `display=${short(c.L['--font-display'])}`
+        )
+      ),
+      check('flat-ledge', '硬平底壁架阴影 (0 Npx 0)', 2, (c) =>
+        bool(
+          /\b0 \d+px 0\b/.test(c.L['--shadow-md'] || ''),
+          `shadow-md=${short(c.L['--shadow-md'])}`
+        )
+      ),
+      check('chunky-radius', '慷慨圆角 --radius-lg ≥ 1.2rem', 2, (c) =>
+        atLeast(lenRem(c.L['--radius-lg']), 1.2, 'rem')
+      ),
+      check('capsule', '胶囊控件 --radius-md ≥ 1rem', 1, (c) =>
+        atLeast(lenRem(c.L['--radius-md']), 1, 'rem')
+      ),
+      check('thick-border', '粗描边 --surface-border-width ≥ 2px', 1, (c) =>
+        atLeast(lenRem(c.L['--surface-border-width']) * 16, 2, 'px')
+      ),
+      check('pastel-primary', '柔粉糖果 primary (0.06 ≤ C ≤ 0.14, L ≥ 0.78)', 1, (c) => {
+        const p = c.color(c.L['--color-primary']);
+        if (!p) return bool(false, 'primary 无法解析');
+        const ok = p.oklch.C >= 0.06 && p.oklch.C <= 0.14 && p.oklch.L >= 0.78;
+        return bool(ok, `primary L=${p.oklch.L.toFixed(2)} C=${p.oklch.C.toFixed(2)}`);
+      }),
+      check('bouncy', '弹性回弹缓动 --ease-out 过冲', 1, (c) =>
+        bool(
+          /1\.[2-9]\d*/.test(c.L['--ease-out'] || ''),
+          `ease-out=${short(c.L['--ease-out'])}`
+        )
+      ),
+    ],
+  },
 };
 
 // Small result builders for voice checks → { score: 0..1, detail }.
