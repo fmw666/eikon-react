@@ -23,7 +23,7 @@
  * file on disk — no snapshot to drift.
  *
  * Reads `packages/template-react/src/styles/index.css` by default. This is a
- * repo-maintainer tool — it audits the unstripped 15-preset template, so it
+ * repo-maintainer tool — it audits the unstripped 22-preset template, so it
  * lives in the repo-root `scripts/` (next to verify.mjs) rather than inside
  * the template package, which would ship it into single-design end-user
  * scaffolds.
