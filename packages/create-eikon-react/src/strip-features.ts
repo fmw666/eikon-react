@@ -242,6 +242,24 @@ function isInsideMobileShellDir(p: string): boolean {
   return norm.endsWith('/apps/mobile');
 }
 
+/**
+ * Extensions whose files are documentation, never code. Block markers in
+ * them are always quoted examples (e.g. the design-preset snippet in
+ * `.agent/skills/customize-design/SKILL.md`), so the block-level strip
+ * skips them — before this, a `--no-supabase` / non-cyberpunk scaffold
+ * shipped skill docs with their worked examples silently cut out.
+ */
+const BLOCK_STRIP_EXEMPT_EXTENSIONS: ReadonlySet<string> = new Set(['.md', '.mdx']);
+
+/**
+ * True when `file` (absolute or relative, any separator) must keep its
+ * `@eikon:*` begin/end blocks verbatim. Exported so the preview
+ * simulator can apply the same rule to the file contents it renders.
+ */
+export function isBlockStripExempt(file: string): boolean {
+  return BLOCK_STRIP_EXEMPT_EXTENSIONS.has(path.extname(file).toLowerCase());
+}
+
 async function stripFile(
   file: string,
   disabled: ReadonlySet<string>,
@@ -277,6 +295,11 @@ async function stripFile(
       }
     }
   }
+
+  // Docs quote complete marker blocks as copy-paste examples (the
+  // `.agent/skills/*` guides); block-stripping them would delete the very
+  // examples that teach the grammar. File-level markers above still apply.
+  if (isBlockStripExempt(file)) return;
 
   let out = raw;
   for (const feature of disabled) {
