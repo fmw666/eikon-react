@@ -34,8 +34,9 @@
 // and swallowed the NEXT line's indentation (plus any blank lines), so the
 // first line after every stripped block came out dedented. A marker must
 // therefore open and close on a single line.
-export const BLOCK_RE =
-  /[ \t]*(?:\/\/|\/\*|\{\/\*|#|<!--)\s*@eikon:feature\(([^)]+)\)\s*begin[ \t]*(?:\*\/\}?|-->)?[ \t]*\r?\n?/g;
+//
+// (The begin halves are built per feature / axis in `regexForFeature` /
+// `regexForVariantAxis` below; they follow the same two rules.)
 const BLOCK_END_RE_SRC =
   '[ \\t]*(?:\\/\\/|\\/\\*|\\{\\/\\*|#|<!--)\\s*@eikon:feature\\(NAME\\)\\s*end[ \\t]*(?:\\*\\/\\}?|-->)?[ \\t]*\\r?\\n?';
 // File-level markers are only honoured on the FIRST LINE of the file. This is
@@ -80,7 +81,7 @@ function regexForFeature(feature: string): RegExp {
   let re = featureRegexCache.get(feature);
   if (re) return re;
   const escaped = feature.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  // See header comment on BLOCK_RE — `\\*\\/\\}?` (no whitespace) is
+  // See the header comment above BLOCK_END_RE_SRC — `\\*\\/\\}?` (no whitespace) is
   // load-bearing; do not reintroduce `\\s*` between `*/` and `\\}?`.
   const beginPart =
     '[ \\t]*(?:\\/\\/|\\/\\*|\\{\\/\\*|#|<!--)\\s*@eikon:feature\\(' +
@@ -109,7 +110,7 @@ function regexForVariantAxis(axis: string): RegExp {
   let re = variantRegexCache.get(axis);
   if (re) return re;
   const escAxis = axis.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  // See header comment on BLOCK_RE — `\\*\\/\\}?` (no whitespace) is
+  // See the header comment above BLOCK_END_RE_SRC — `\\*\\/\\}?` (no whitespace) is
   // load-bearing; do not reintroduce `\\s*` between `*/` and `\\}?`.
   // The CSS regression that motivated this: a `/* @eikon:variant(...)
   // end */` line inside `@theme { ... }` would, with `\\s*\\}?`,

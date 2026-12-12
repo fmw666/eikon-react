@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 
 import {
+  isInsideDesktopShellTree,
+  isInsideMobileShellTree,
+  isInsideSupabaseTree,
   runWithConcurrency,
   stripBlocksForFeature,
   stripBlocksForVariant,
@@ -203,5 +206,22 @@ describe('block strip preserves the surrounding layout', () => {
         '',
       ].join('\n')
     );
+  });
+});
+
+describe('directory removal predicates', () => {
+  it('match the root-anchored segment and its descendants', () => {
+    expect(isInsideSupabaseTree('src/shared/supabase')).toBe(true);
+    expect(isInsideSupabaseTree('src/shared/supabase/client.ts')).toBe(true);
+    expect(isInsideDesktopShellTree('apps/desktop/src-tauri/Cargo.toml')).toBe(true);
+    expect(isInsideMobileShellTree('apps/mobile')).toBe(true);
+  });
+
+  it('do not match sibling prefixes or nested look-alikes', () => {
+    expect(isInsideSupabaseTree('src/shared/supabase-helpers/x.ts')).toBe(false);
+    expect(isInsideDesktopShellTree('apps/desktop-legacy')).toBe(false);
+    // Only the project-root `apps/` holds platform shells.
+    expect(isInsideDesktopShellTree('src/apps/desktop')).toBe(false);
+    expect(isInsideMobileShellTree('docs/apps/mobile/README.md')).toBe(false);
   });
 });
