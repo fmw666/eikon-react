@@ -1,12 +1,12 @@
 import { readdir } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { cancel, confirm, intro, isCancel, note, outro } from '@clack/prompts';
 import kleur from 'kleur';
 
-import { parseArgs } from './cli-args.js';
+import { formatHelp, parseArgs } from './cli-args.js';
 import type { PlatformOverrides, VariantChoices } from './cli-prompts.js';
 import {
   promptProjectName,
@@ -80,10 +80,9 @@ const VARIANT_CHOICES = {
  * `valuesWhen` / `defaultWhen` fields; the CLI inlines a stripped-down
  * mirror here because the CLI doesn't import the playground package.
  *
- * MUST stay in sync with packages/preview-site/src/lib/params-schema.ts.
- * The `skip-list-parity` test in __tests__/ would be the right place to
- * assert that synchronisation programmatically; for now the contract is
- * documented here and verified at e2e.
+ * MUST stay in sync with packages/preview-site/src/lib/params-schema.ts;
+ * `__tests__/cli-schema-parity.test.ts` asserts that (it parses this
+ * literal textually, so keep it inline).
  */
 const PLATFORM_OVERRIDES: PlatformOverrides = {
   layout: {
@@ -113,6 +112,11 @@ const PLATFORM_OVERRIDES: PlatformOverrides = {
 async function run(rawArgv: string[]): Promise<void> {
   const argv = parseArgs(rawArgv);
 
+  if (argv.help) {
+    console.log(formatHelp(VARIANT_CHOICES));
+    return;
+  }
+
   console.log();
   intro(kleur.bgMagenta().black().bold(' create-eikon-react '));
 
@@ -132,6 +136,10 @@ async function run(rawArgv: string[]): Promise<void> {
   const intoCwd = targetDir === path.resolve(process.cwd());
 
   if (existsSync(targetDir)) {
+    if (!statSync(targetDir).isDirectory()) {
+      cancel(`Aborted: ${targetDir} exists and is not a directory.`);
+      process.exit(1);
+    }
     const entries = await readdir(targetDir);
     if (entries.length > 0) {
       // `--yes .` is a legitimate "scaffold into this (non-empty) directory"
