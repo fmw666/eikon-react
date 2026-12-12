@@ -47,7 +47,7 @@ export type { StripOptions, VariantSelections };
  * drift test reads this interface from this file's source, and only this
  * module consumes it. Adding a field requires a matching
  * `PACKAGE_DEPS_BY_FEATURE` entry (if it strips deps) and a `resolveFeatures`
- * assignment in `index.ts` — both enforced by `feature-parity.test.ts`.
+ * assignment in `cli-prompts.ts` — both enforced by `feature-parity.test.ts`.
  */
 export interface FeatureFlags {
   supabase: boolean;

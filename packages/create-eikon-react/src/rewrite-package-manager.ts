@@ -18,7 +18,7 @@
  * `apps/*` further depend on `pnpm-workspace.yaml`. There is no clean
  * cross-PM equivalent, so the CLI snaps `--pm` to `pnpm` when the
  * platform is `desktop` or `mobile` (see `resolvePackageManager` in
- * `index.ts`); by the time we get here for a non-pnpm PM, the platform
+ * `cli-prompts.ts`); by the time we get here for a non-pnpm PM, the platform
  * is web and those scripts have already been pruned by
  * `prunePackageScripts`. We therefore only need to rewrite the
  * surviving aggregate scripts (`check`, `ci`).
