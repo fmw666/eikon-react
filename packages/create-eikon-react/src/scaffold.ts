@@ -10,7 +10,7 @@
  * this module stays independent of the entry file's path constants.
  */
 
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import { log, spinner } from '@clack/prompts';
@@ -39,9 +39,66 @@ export interface CliOptions {
   initGit: boolean;
 }
 
+/** What the target directory held before the scaffold touched it. */
+export type TargetState = 'missing' | 'empty' | 'non-empty';
+
+export async function inspectTarget(dir: string): Promise<TargetState> {
+  try {
+    return (await readdir(dir)).length === 0 ? 'empty' : 'non-empty';
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return 'missing';
+    throw err;
+  }
+}
+
+/**
+ * Undo a scaffold that failed while writing the project, so the user isn't
+ * left with a half-stripped tree that looks like a project but doesn't
+ * build (and that a retry would then refuse as "not empty"). Only output
+ * the CLI fully owns is removed: a directory it created, or the contents
+ * of a directory that was empty. A non-empty merge target is left alone —
+ * there is no way to tell the user's files from ours — and the caller says
+ * so.
+ */
+export async function rollbackScaffold(dir: string, before: TargetState): Promise<void> {
+  if (before === 'missing') {
+    await rm(dir, { recursive: true, force: true });
+  } else if (before === 'empty') {
+    const entries = await readdir(dir).catch(() => [] as string[]);
+    await Promise.all(
+      entries.map((name) => rm(path.join(dir, name), { recursive: true, force: true }))
+    );
+  }
+}
+
 export async function scaffold(opts: CliOptions, templateDir: string): Promise<void> {
   const s = spinner();
+  const before = await inspectTarget(opts.targetDir);
+  try {
+    await writeProject(opts, templateDir, s);
+  } catch (err) {
+    s.stop(kleur.red('Scaffold failed'));
+    await rollbackScaffold(opts.targetDir, before);
+    if (before === 'non-empty') {
+      log.warn(
+        `${opts.targetDir} was not empty, so partially written files were left in place.`
+      );
+    }
+    throw err;
+  }
+  await finishProject(opts, s);
+}
 
+/**
+ * Every step that writes the project tree. A failure here leaves the tree
+ * inconsistent, so `scaffold` rolls it back. The spinner is left running
+ * on the step that threw; `scaffold` stops it.
+ */
+async function writeProject(
+  opts: CliOptions,
+  templateDir: string,
+  s: ReturnType<typeof spinner>
+): Promise<void> {
   s.start('Copying template files');
   await mkdir(opts.targetDir, { recursive: true });
   await copyTemplate({
@@ -51,14 +108,15 @@ export async function scaffold(opts: CliOptions, templateDir: string): Promise<v
   });
   s.stop('Template copied');
 
+  // One spinner phase covers every remaining write step, so whichever one
+  // throws, the spinner is still running for `scaffold` to stop.
   s.start('Applying feature selection');
   await stripFeatures(opts.targetDir, opts.features, opts.variants);
-  s.stop('Feature selection applied');
 
   // Phase J: bake the chosen `--ui` library's components into the
   // project. For `--ui custom` this is a no-op (the project keeps the
   // self-authored Radix wrappers already in `src/shared/ui/`); for
-  // `--ui shadcn` / `--ui animate-ui` it swaps the seven replaceable
+  // `--ui shadcn` / `--ui animate-ui` it swaps the replaceable
   // primitives for the upstream-registry copies pre-baked under
   // `template-snapshots/<ui>/`, drops `components.json` at the project
   // root, and merges the snapshot's `package-deps.json` into the
@@ -96,7 +154,17 @@ export async function scaffold(opts: CliOptions, templateDir: string): Promise<v
   // `--pm` to pnpm on desktop/mobile so we never reach this with a
   // non-pnpm PM on those platforms.
   await rewritePackageManagerFields(opts.targetDir, opts.packageManager);
+  s.stop('Feature selection applied');
+}
 
+/**
+ * Optional side effects on a complete project. Failures here are reported
+ * but never fatal — the project on disk is already usable.
+ */
+async function finishProject(
+  opts: CliOptions,
+  s: ReturnType<typeof spinner>
+): Promise<void> {
   if (opts.initGit) {
     s.start('Initializing git repository');
     try {

@@ -16,7 +16,10 @@ const STDERR_TAIL_LINES = 50;
  */
 export async function installDeps(cwd: string, pm: Pm): Promise<void> {
   const args = pm === 'npm' ? ['install', '--no-audit', '--no-fund'] : ['install'];
-  const { code, stderr } = await spawnCollectStderr(pm, args, cwd);
+  // Package managers are `.cmd` shims on Windows, which need a shell.
+  const { code, stderr } = await spawnCollectStderr(pm, args, cwd, {
+    shell: process.platform === 'win32',
+  });
   if (code === 0) return;
   const lines = stderr.trimEnd().split(/\r?\n/);
   const tail = lines.slice(-STDERR_TAIL_LINES).join('\n');

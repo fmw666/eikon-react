@@ -8,7 +8,8 @@
  */
 
 /**
- * Variant selections — one value per axis (design / layout / ui). The schema
+ * Variant selections — one value per axis (platform / design /
+ * layout / ui / toastPosition). The schema
  * is intentionally open (`Record<string, string>`) so new axes can be added
  * here without touching strip-features beyond the marker grammar.
  */

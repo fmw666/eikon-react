@@ -17,7 +17,8 @@
 //   node scripts/e2e.mjs           # full e2e (slow, ~3-5 minutes)
 //   node scripts/e2e.mjs --quick   # only verify scaffolding & stripping (~10s)
 //   node scripts/e2e.mjs --keep    # do not delete temp directory at the end
-//   node scripts/e2e.mjs --only lean   # run only the named scenario(s)
+//   node scripts/e2e.mjs --only default,full   # run only the named scenario(s)
+//   node scripts/e2e.mjs --concurrency 1       # serial (default: 1 in CI, 3 locally)
 
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -43,7 +44,6 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const CLI_DIR = path.resolve(__dirname, '..');
-const REPO_ROOT = path.resolve(CLI_DIR, '..', '..');
 
 const args = parseArgs(process.argv.slice(2));
 
@@ -233,18 +233,6 @@ async function runScenario(scenario, tmpRoot, cliBin) {
     return;
   }
 
-  if (scenario.scaffoldOnly) {
-    // Scenarios marked `scaffoldOnly` produce a tree that isn't
-    // installable end-to-end (typically because a downstream
-    // dependency — e.g. a populated UI snapshot — isn't available in
-    // this checkout). The scaffold + verify step has already run and
-    // is the only assertion that's stable here.
-    console.log(
-      '  (skipping install/test/build because scenario is scaffoldOnly)'
-    );
-    return;
-  }
-
   // pnpm 9+ refuses to install when `package.json` declares a different
   // `packageManager` field (the `manage-package-manager-versions` rule).
   // Mirror the user's choice end-to-end so the generated project is
@@ -291,7 +279,3 @@ async function runScenario(scenario, tmpRoot, cliBin) {
   step(`  ${pm} build`);
   await run(pm, ['run', 'build'], projectDir);
 }
-
-// Reference REPO_ROOT to keep it available for future test variants that may
-// want to install pnpm from the workspace root, etc.
-void REPO_ROOT;

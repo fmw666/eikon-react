@@ -22,8 +22,8 @@ import type { PackageDepsFile } from './apply-ui-snapshot.constants.js';
 import { walkSnapshotDir } from './apply-ui-snapshot.fs.js';
 
 /**
- * True when `relPath` (POSIX-separated) names one of the seven UI
- * primitives the snapshot OWNS. The simulator uses this to decide
+ * True when `relPath` (POSIX-separated) names one of the UI primitives the
+ * snapshot OWNS (`REPLACEABLE_UI_FILES`). The simulator uses this to decide
  * whether to read from `src/shared/ui/...` in the template-react tree
  * or from the snapshot dir for the chosen `ui`.
  */

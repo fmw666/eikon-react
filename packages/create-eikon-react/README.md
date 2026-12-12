@@ -32,12 +32,17 @@ Non-interactive flags worth knowing about:
 | flag                           | values                              | default      | what it changes                                                                 |
 | ------------------------------ | ----------------------------------- | ------------ | ------------------------------------------------------------------------------- |
 | `--platform`                   | `web`, `desktop`, `mobile`          | `web`        | Adds `apps/desktop` (Tauri) or `apps/mobile` (Capacitor) shells                 |
-| `--supabase` / `--no-supabase` | —                                   | on           | Includes/excludes the Supabase client + auth wiring                             |
+| `--supabase` / `--no-supabase` | —                                   | off          | Includes/excludes the Supabase client + auth wiring                             |
 | `--ui`                         | `custom`, `shadcn`, `animate-ui`    | `animate-ui` | **Picks which library lives in `src/shared/ui/`** (real swap, not just styling) |
-| `--design`                     | `default`, `linear`, `apple`, …     | `default`    | Picks one of 14 design presets (CSS variables + dark variants)                  |
-| `--layout`                     | `stacked`, `sidebar`, …             | `stacked`    | Picks the root layout shell                                                     |
+| `--design`                     | `default`, `linear`, `apple`, …     | `default`    | Picks a design preset (CSS variables + dark variants); `--help` lists them all  |
+| `--layout`                     | `stacked`, `sidebar`, …             | `stacked`    | Picks the root layout shell (`sidebar` on desktop, `mobile-drawer` on mobile)   |
 | `--toast-position`             | `top-right`, `bottom-center`, …     | `top-right`  | Where `<Toaster />` mounts                                                      |
-| `--pm`                         | `pnpm`, `npm`, `bun`                | `pnpm`       | Pins `engines` / `packageManager` and rewrites aggregate scripts                |
+| `--pm`                         | `pnpm`, `npm`, `bun`                | `pnpm`       | Pins `engines` / `packageManager` and rewrites aggregate scripts (desktop/mobile always use pnpm) |
+| `--install` / `--no-install`   | —                                   | on           | Installs dependencies after scaffolding                                         |
+| `--git` / `--no-git`           | —                                   | on           | Initialises a git repository with an initial commit                             |
+| `-y`, `--yes`                  | —                                   | —            | Accepts the default for every option not given on the command line             |
+
+Run `npx create-eikon-react --help` for the complete list of flags and accepted values.
 
 `--ui custom` keeps the project-authored Radix wrappers under `src/shared/ui/`. `--ui shadcn` and `--ui animate-ui` lay down components copied 1:1 from the upstream registry (with a `components.json` at the project root so `npx shadcn add <next>` keeps working post-scaffold).
 
@@ -66,7 +71,7 @@ The repository ships a self-contained e2e runner at [scripts/e2e.mjs](./scripts/
 ```bash
 pnpm e2e:quick                  # ~20s — verifies scaffolding & feature stripping
 pnpm e2e                        # ~2-5 min — also runs install/test/build inside each scenario
-pnpm e2e -- --only lean,full    # restrict to named scenarios
+pnpm e2e -- --only default,full # restrict to named scenarios
 pnpm e2e -- --keep              # keep the temp directory after the run
 ```
 
@@ -76,13 +81,15 @@ Scenarios:
 | -------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | default              | `--no-supabase`                                                        | Web scaffold with TanStack Query baseline, no Supabase              |
 | full                 | `--supabase`                                                           | Adds Supabase on top of the baseline                                |
+| desktop              | `--platform desktop`                                                   | Keeps the Tauri shell + `tauri:*` scripts, drops the Capacitor shell |
+| mobile               | `--platform mobile`                                                    | Keeps the Capacitor shell + `cap:*` scripts, drops the Tauri shell  |
 | variants             | `--no-supabase --design linear --layout sidebar --ui custom --toast-position bottom-center` | Exercises every variant axis, custom UI primitives stay in place    |
 | variants-shadcn      | `--no-supabase --ui shadcn`                                            | Lays down the shadcn snapshot + asserts `components.json` and shadcn deps |
 | variants-animate-ui  | `--no-supabase --ui animate-ui`                                        | Lays down the animate-ui snapshot + asserts `src/components/animate-ui/` and motion deps |
 | pm-npm               | `--no-supabase --pm npm`                                               | `engines` / `packageManager` / aggregate scripts switched to npm    |
 | pm-bun               | `--no-supabase --pm bun`                                               | Same shape as pm-npm but for bun                                    |
 
-> **Note:** `variants-shadcn` and `variants-animate-ui` only run the scaffold + verify steps — install/test/build are gated until a maintainer has populated the snapshots via `pnpm sync-ui-snapshots`. See [template-snapshots/README.md](./template-snapshots/README.md) for the populate procedure.
+Every scenario also asserts that no repo-internal artefact (anything in `src/skip-list.ts`) leaked into the generated project. To refresh the pre-baked UI snapshots, see [template-snapshots/README.md](./template-snapshots/README.md).
 
 ## License
 
