@@ -10,6 +10,7 @@
  */
 
 import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 
 import {
   FEATURE_FILE_MARKER_RE,
@@ -96,15 +97,37 @@ export async function passesFileLevelMarkers(
 }
 
 /**
+ * Extensions the CLI never block-strips. Mirrors `isBlockStripExempt` in
+ * `create-eikon-react/src/strip-features.ts`: docs (the
+ * `.agent/skills/*.md` guides) quote complete `@eikon:*` blocks as
+ * copy-paste examples, so stripping them would delete the very examples
+ * that teach the grammar. File-level first-line markers still apply.
+ * Kept as a local copy of the rule (no import from the CLI package);
+ * `strip-drift.test.ts` pins the behaviour on a shipped skill guide.
+ */
+const BLOCK_STRIP_EXEMPT_EXTENSIONS: ReadonlySet<string> = new Set([
+  '.md',
+  '.mdx',
+]);
+
+/** True when `relPath` keeps its `@eikon:*` begin/end blocks verbatim. */
+export function isBlockStripExempt(relPath: string): boolean {
+  return BLOCK_STRIP_EXEMPT_EXTENSIONS.has(path.extname(relPath).toLowerCase());
+}
+
+/**
  * Apply the CLI walker's block-level strip to a file's text: drop
  * `@eikon:feature` blocks for each disabled feature, then `@eikon:variant`
- * blocks for each non-matching axis value.
+ * blocks for each non-matching axis value. Markdown/MDX docs are returned
+ * untouched (see {@link isBlockStripExempt}).
  */
 export function stripContentBlocks(
+  relPath: string,
   raw: string,
   disabled: ReadonlySet<string>,
   variants: VariantSelections
 ): string {
+  if (isBlockStripExempt(relPath)) return raw;
   let out = raw;
   for (const feature of disabled) {
     out = stripBlocksForFeature(out, feature);

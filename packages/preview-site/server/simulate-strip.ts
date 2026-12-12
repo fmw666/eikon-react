@@ -205,10 +205,10 @@ export async function simulateStripFileContent(
   // what `npx create-eikon-react --<args>` actually writes to disk.
   if (relPath === 'index.html') {
     return rewriteHtmlOpenTag(
-      stripContentBlocks(raw, disabled, variants),
+      stripContentBlocks(relPath, raw, disabled, variants),
       variants
     );
   }
 
-  return stripContentBlocks(raw, disabled, variants);
+  return stripContentBlocks(relPath, raw, disabled, variants);
 }

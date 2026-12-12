@@ -29,7 +29,7 @@
  * lock-step or this test fails.
  */
 
-import { cp, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,6 +46,10 @@ import { TEMPLATE_COPY_SKIP } from '../../create-eikon-react/src/skip-list';
 
 import { UI_SNAPSHOTS_ROOT } from '../server/builder';
 import { simulateStripFileContent, simulateStripTree } from '../server/simulate-strip';
+import {
+  isBlockStripExempt,
+  stripContentBlocks,
+} from '../server/simulate-strip-filters';
 import { type BuildInputs } from '../server/hash';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -257,5 +261,46 @@ describe('simulateStripFileContent never reads skip-listed paths', () => {
 
   it('still serves a regular template file', async () => {
     expect(await simulateStripFileContent('package.json', inputs)).not.toBeNull();
+  });
+});
+
+/**
+ * The CLI never block-strips Markdown/MDX (`isBlockStripExempt` in
+ * `create-eikon-react/src/strip-features.ts`): the `.agent/` guides quote
+ * whole `@eikon:*` begin/end blocks as copy-paste examples. The simulator
+ * must show those docs verbatim too, or the file viewer drops the examples
+ * a real scaffold keeps.
+ */
+describe('Markdown is exempt from block-strip (mirrors the CLI)', () => {
+  const inputs: BuildInputs = {
+    platform: 'web',
+    supabase: false,
+    ui: 'custom',
+    layout: 'stacked',
+    ...FIXED_RUNTIME_AXES,
+  };
+
+  it('classifies .md / .mdx (any case) as exempt and code as not', () => {
+    expect(isBlockStripExempt('.agent/skills/variant-markers/SKILL.md')).toBe(true);
+    expect(isBlockStripExempt('docs/guide.MDX')).toBe(true);
+    expect(isBlockStripExempt('src/main.tsx')).toBe(false);
+    expect(isBlockStripExempt('index.html')).toBe(false);
+  });
+
+  it('serves a marker-bearing skill guide byte-for-byte', async () => {
+    const rel = '.agent/skills/variant-markers/SKILL.md';
+    const raw = await readFile(path.join(TEMPLATE_REACT_DIR, rel), 'utf8');
+    // Guard: the fixture really contains a block a design=default strip
+    // would delete, so this test can't pass vacuously.
+    expect(raw).toMatch(/@eikon:variant\(design=apple\) begin/);
+    expect(await simulateStripFileContent(rel, inputs)).toBe(raw);
+  });
+
+  it('still strips the same block from non-Markdown files', () => {
+    const block =
+      'a\n// @eikon:variant(design=apple) begin\nb\n// @eikon:variant(design=apple) end\nc\n';
+    const variants = { design: 'default' } as Parameters<typeof stripContentBlocks>[3];
+    expect(stripContentBlocks('src/x.ts', block, new Set(), variants)).toBe('a\nc\n');
+    expect(stripContentBlocks('notes.md', block, new Set(), variants)).toBe(block);
   });
 });
