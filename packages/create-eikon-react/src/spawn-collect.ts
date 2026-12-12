@@ -12,18 +12,26 @@ import { spawn } from 'node:child_process';
  * one-line tail; `installDeps` wants the last 50 lines verbatim), so this
  * helper stays formatting-agnostic. It rejects only when the process
  * cannot be spawned at all (`child.on('error')`).
+ *
+ * `shell` must be opted into per call, never defaulted on: with a shell
+ * Node joins `args` with plain spaces, so on Windows an argument that
+ * contains a space is split into several (`git commit -m "chore: x"`
+ * became `-m chore:` plus stray pathspecs). Only package managers need it
+ * — on Windows they are `.cmd` shims that `spawn` cannot run directly —
+ * and their argv is a fixed, space-free list.
  */
 export function spawnCollectStderr(
   cmd: string,
   args: string[],
-  cwd: string
+  cwd: string,
+  { shell = false }: { shell?: boolean } = {}
 ): Promise<{ code: number | null; stderr: string }> {
   return new Promise((resolve, reject) => {
     let stderr = '';
     const child = spawn(cmd, args, {
       cwd,
       stdio: ['ignore', 'ignore', 'pipe'],
-      shell: process.platform === 'win32',
+      shell,
     });
     child.stderr?.on('data', (chunk: Buffer) => {
       stderr += chunk.toString('utf8');
