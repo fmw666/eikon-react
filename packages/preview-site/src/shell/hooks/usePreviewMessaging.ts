@@ -9,6 +9,26 @@ import type { RuntimeVariantInputs } from '../preview-frame/build-inputs';
 // overlay" experience if the template crashes during boot.
 const READY_FALLBACK_MS = 6000;
 
+/**
+ * Post a runtime-variant snapshot into the preview iframe. The target
+ * origin is pinned to our own: the iframe is same-origin
+ * (`/preview/<hash>/`), and with `'*'` the message would be delivered to
+ * whatever document the frame had navigated to (an external link the
+ * template followed in-frame, an OAuth hop …).
+ */
+function postSetVariant(win: Window, v: RuntimeVariantInputs): void {
+  win.postMessage(
+    {
+      type: 'eikon:set-variant',
+      design: v.design,
+      ui: v.ui,
+      layout: v.layout,
+      toastPosition: v.toastPosition,
+    },
+    window.location.origin
+  );
+}
+
 interface UsePreviewMessagingArgs {
   iframeRef: RefObject<HTMLIFrameElement | null>;
   lastReadyHash: string | null;
@@ -77,8 +97,14 @@ export function usePreviewMessaging({
       // guidance — pinning both is cheap insurance.
       if (event.origin !== window.location.origin) return;
       if (event.source !== iframeRef.current?.contentWindow) return;
-      const data = event.data as { type?: unknown } | null;
-      if (!data || data.type !== 'eikon:preview-ready') return;
+      const data: unknown = event.data;
+      if (
+        typeof data !== 'object' ||
+        data === null ||
+        (data as { type?: unknown }).type !== 'eikon:preview-ready'
+      ) {
+        return;
+      }
       const h = lastReadyHashRef.current;
       if (h) setIframeReadyHash(h);
       // Push the playground's current runtime-axis snapshot into the
@@ -93,17 +119,7 @@ export function usePreviewMessaging({
       // start and iframe boot.
       const win = iframeRef.current?.contentWindow;
       if (!win) return;
-      const v = runtimeVariantsRef.current;
-      win.postMessage(
-        {
-          type: 'eikon:set-variant',
-          design: v.design,
-          ui: v.ui,
-          layout: v.layout,
-          toastPosition: v.toastPosition,
-        },
-        '*'
-      );
+      postSetVariant(win, runtimeVariantsRef.current);
     }
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
@@ -152,15 +168,6 @@ export function usePreviewMessaging({
   useEffect(() => {
     const win = iframeRef.current?.contentWindow;
     if (!win) return;
-    win.postMessage(
-      {
-        type: 'eikon:set-variant',
-        design: runtimeVariants.design,
-        ui: runtimeVariants.ui,
-        layout: runtimeVariants.layout,
-        toastPosition: runtimeVariants.toastPosition,
-      },
-      '*'
-    );
+    postSetVariant(win, runtimeVariants);
   }, [runtimeVariants, iframeRef]);
 }
