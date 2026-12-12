@@ -22,11 +22,11 @@ import { BUILD_TIMEOUT_MS } from './vite-runner';
 export {
   TEMPLATE_REACT_DIR,
   UI_SNAPSHOTS_ROOT,
-  DEFAULT_INPUTS,
   getCacheDir,
   getDistDir,
   isReady,
 } from './builder-paths';
+export { DEFAULT_INPUTS } from './build-inputs';
 export {
   getError,
   clearError,

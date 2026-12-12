@@ -50,8 +50,12 @@ export async function readJsonBody(req: IncomingMessage): Promise<unknown> {
       try {
         const s = Buffer.concat(chunks).toString('utf8') || '{}';
         resolve(JSON.parse(s));
-      } catch (e) {
-        reject(e);
+      } catch {
+        // A malformed body is the client's fault — surface it as a 400
+        // rather than letting the SyntaxError fall through as a 500.
+        const err = new Error('request body is not valid JSON');
+        (err as { statusCode?: number }).statusCode = 400;
+        reject(err);
       }
     });
     req.on('error', reject);
@@ -63,7 +67,8 @@ export async function readJsonBody(req: IncomingMessage): Promise<unknown> {
  * error (with stack frames including absolute paths and line numbers)
  * goes to the server log; the client sees a stable, opaque message.
  * The optional statusCode on the error lets `readJsonBody` signal 413
- * (body too large) without the caller needing to inspect the message.
+ * (body too large) / 400 (malformed JSON) and `build-inputs.ts` signal
+ * 400 (unknown param value) without the caller inspecting the message.
  */
 export function sendServerError(
   res: ServerResponse,
@@ -89,7 +94,12 @@ export function sendServerError(
   else if (status >= 400) incr('http_4xx');
   res.statusCode = status;
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-  res.end(status === 413 ? 'Payload too large' : fallback);
+  // 4xx errors are raised by our own validation with client-safe
+  // messages (e.g. `invalid value for "ui"`), so echo them; 5xx stay
+  // opaque.
+  if (status === 413) res.end('Payload too large');
+  else if (status >= 400 && status < 500 && e instanceof Error) res.end(e.message);
+  else res.end(fallback);
 }
 
 export function sendJson(res: ServerResponse, body: unknown): void {

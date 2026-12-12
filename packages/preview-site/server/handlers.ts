@@ -35,6 +35,7 @@ import {
   TEMPLATE_REACT_DIR,
 } from './builder';
 import { getTemplateRev } from './fingerprint';
+import { isBuildHash } from './hash';
 import {
   simulateStripFileContent,
   simulateStripTree,
@@ -42,11 +43,10 @@ import {
 import { renderText } from './metrics';
 import { readJsonBody, sendJson, sendServerError } from './http-response';
 import { pathsToTree } from './file-tree';
-import { normalizeInputs, type BuildRequestBody } from './build-inputs';
+import { normalizeInputs, normalizeQueryInputs } from './build-inputs';
 import {
   clearSimTreeCache,
   readSimContent,
-  readSimInputs,
   readSimTree,
   rememberSimContent,
   rememberSimTree,
@@ -114,8 +114,7 @@ export async function handleBuild(
     return;
   }
   try {
-    const body = (await readJsonBody(req)) as BuildRequestBody;
-    const inputs = normalizeInputs(body);
+    const inputs = normalizeInputs(await readJsonBody(req));
     const state = await ensureBuild(inputs);
     sendJson(res, state);
   } catch (e) {
@@ -129,9 +128,11 @@ export function handleBuildStatus(
 ): void {
   const url = new URL(req.url ?? '/', 'http://localhost');
   const hash = url.searchParams.get('hash') ?? '';
-  if (!hash) {
+  // Pin to the exact digest shape: `hash` is joined onto the cache root
+  // by `isReady`, so a crafted `../..` value must never reach the fs.
+  if (!isBuildHash(hash)) {
     res.statusCode = 400;
-    res.end('hash query param required');
+    res.end('hash query param must be a 12-char hex build hash');
     return;
   }
   if (isReady(hash)) {
@@ -164,9 +165,9 @@ export async function handleFilesTree(
   res: ServerResponse
 ): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://localhost');
-  const inputs = readSimInputs(url);
-  const key = simKey(inputs);
   try {
+    const inputs = normalizeQueryInputs(url);
+    const key = simKey(inputs);
     let paths = readSimTree(key);
     if (!paths) {
       paths = await simulateStripTree(inputs);
@@ -183,7 +184,6 @@ export async function handleFileContent(
   res: ServerResponse
 ): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://localhost');
-  const inputs = readSimInputs(url);
   const rel = url.searchParams.get('path') ?? '';
   if (!rel) {
     res.statusCode = 400;
@@ -199,6 +199,7 @@ export async function handleFileContent(
     return;
   }
   try {
+    const inputs = normalizeQueryInputs(url);
     const cacheKey = simContentKey(inputs, rel);
     let text = readSimContent(cacheKey);
     if (text === undefined) {

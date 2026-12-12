@@ -4,8 +4,6 @@ import { fileURLToPath } from 'node:url';
 
 import { TEMPLATE_COPY_SKIP } from '../../create-eikon-react/src/skip-list';
 
-import type { BuildInputs } from './hash';
-
 /**
  * Internal to the builder. Path layout, recursive-rm tuning, default build
  * inputs, the copy skip-list, and the cache-dir / readiness helpers — all of
@@ -62,19 +60,6 @@ export const RM_OPTS = {
   maxRetries: 5,
   retryDelay: 100,
 } as const;
-
-/** Default param values used for pre-warming and for filling in missing keys
- *  on incoming /api/build requests. Kept in lock-step with
- *  packages/preview-site/src/lib/params-schema.ts. */
-export const DEFAULT_INPUTS: BuildInputs = {
-  platform: 'web',
-  supabase: false,
-  pm: 'pnpm',
-  design: 'default',
-  layout: 'stacked',
-  ui: 'animate-ui',
-  toastPosition: 'top-right',
-};
 
 // The skip list is the single CLI-authored source of truth. By reusing it
 // we guarantee the playground's file tree mirrors what `create-eikon-react`

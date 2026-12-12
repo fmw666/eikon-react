@@ -36,6 +36,14 @@ export interface BuildInputs {
  */
 const CACHE_SCHEMA_VERSION = 5;
 
+/** Length of the hex digest `hashBuildInputs` emits. */
+export const BUILD_HASH_LENGTH = 12;
+
+/** True when `s` has the exact shape of a `hashBuildInputs` output. */
+export function isBuildHash(s: string): boolean {
+  return /^[0-9a-f]{12}$/.test(s);
+}
+
 /**
  * Deterministic short hash of the build-relevant inputs plus a template
  * revision derived from template-react's file contents.
@@ -58,5 +66,5 @@ export function hashBuildInputs(
   return createHash('sha256')
     .update(JSON.stringify(ordered))
     .digest('hex')
-    .slice(0, 12);
+    .slice(0, BUILD_HASH_LENGTH);
 }
