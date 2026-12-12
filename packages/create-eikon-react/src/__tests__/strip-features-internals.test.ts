@@ -139,3 +139,69 @@ describe('stripBlocksForVariant regex caching', () => {
     expect(b).not.toContain('"foo"');
   });
 });
+
+describe('block strip preserves the surrounding layout', () => {
+  // Regression: the end-marker regex used `end\s*`, which ran across the
+  // marker's own newline and ate the next line's indentation (and any
+  // blank lines), so the first line after every stripped block was dedented.
+  it('feature block: next line keeps its indentation', () => {
+    const src = [
+      'function f() {',
+      '  // @eikon:feature(supabase) begin',
+      '  useSupabase();',
+      '  // @eikon:feature(supabase) end',
+      '  return 1;',
+      '}',
+      '',
+    ].join('\n');
+    expect(stripBlocksForFeature(src, 'supabase')).toBe(
+      ['function f() {', '  return 1;', '}', ''].join('\n')
+    );
+  });
+
+  it('variant block: blank line after the end marker survives', () => {
+    const src = [
+      'const a = 1;',
+      '// @eikon:variant(design=apple) begin',
+      'const apple = true;',
+      '// @eikon:variant(design=apple) end',
+      '',
+      '    const indented = 2;',
+      '',
+    ].join('\n');
+    expect(stripBlocksForVariant(src, 'design', 'default')).toBe(
+      ['const a = 1;', '', '    const indented = 2;', ''].join('\n')
+    );
+  });
+
+  it('CRLF input: only the marker lines and block body are removed', () => {
+    const src =
+      'a\r\n  /* @eikon:variant(platform=mobile) begin */\r\n  b\r\n' +
+      '  /* @eikon:variant(platform=mobile) end */\r\n  c\r\n';
+    expect(stripBlocksForVariant(src, 'platform', 'web')).toBe('a\r\n  c\r\n');
+  });
+
+  it('kept sibling after a stripped sibling keeps its indentation', () => {
+    const src = [
+      'const m = {',
+      '  // @eikon:variant(layout=stacked) begin',
+      '  stacked: A,',
+      '  // @eikon:variant(layout=stacked) end',
+      '  // @eikon:variant(layout=sidebar) begin',
+      '  sidebar: B,',
+      '  // @eikon:variant(layout=sidebar) end',
+      '};',
+      '',
+    ].join('\n');
+    expect(stripBlocksForVariant(src, 'layout', 'sidebar')).toBe(
+      [
+        'const m = {',
+        '  // @eikon:variant(layout=sidebar) begin',
+        '  sidebar: B,',
+        '  // @eikon:variant(layout=sidebar) end',
+        '};',
+        '',
+      ].join('\n')
+    );
+  });
+});

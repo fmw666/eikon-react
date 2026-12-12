@@ -28,10 +28,16 @@
 // `src/styles/index.css`), turning the next `}` into part of the marker
 // match. JSX-style `{/* … */}` keeps `*/}` adjacent, so requiring
 // adjacency is also semantically correct — never reintroduce `\\s*` here.
+//
+// Same rule for the whitespace right after `begin` / `end`: it is `[ \t]*`,
+// never `\s*`. With `\s*` the end marker's match ran across its own newline
+// and swallowed the NEXT line's indentation (plus any blank lines), so the
+// first line after every stripped block came out dedented. A marker must
+// therefore open and close on a single line.
 export const BLOCK_RE =
-  /[ \t]*(?:\/\/|\/\*|\{\/\*|#|<!--)\s*@eikon:feature\(([^)]+)\)\s*begin\s*(?:\*\/\}?|-->)?[ \t]*\r?\n?/g;
+  /[ \t]*(?:\/\/|\/\*|\{\/\*|#|<!--)\s*@eikon:feature\(([^)]+)\)\s*begin[ \t]*(?:\*\/\}?|-->)?[ \t]*\r?\n?/g;
 const BLOCK_END_RE_SRC =
-  '[ \\t]*(?:\\/\\/|\\/\\*|\\{\\/\\*|#|<!--)\\s*@eikon:feature\\(NAME\\)\\s*end\\s*(?:\\*\\/\\}?|-->)?[ \\t]*\\r?\\n?';
+  '[ \\t]*(?:\\/\\/|\\/\\*|\\{\\/\\*|#|<!--)\\s*@eikon:feature\\(NAME\\)\\s*end[ \\t]*(?:\\*\\/\\}?|-->)?[ \\t]*\\r?\\n?';
 // File-level markers are only honoured on the FIRST LINE of the file. This is
 // the convention used by every real consumer in the template (see
 // `src/shared/supabase/client.ts:1`, …) and the
@@ -79,7 +85,7 @@ function regexForFeature(feature: string): RegExp {
   const beginPart =
     '[ \\t]*(?:\\/\\/|\\/\\*|\\{\\/\\*|#|<!--)\\s*@eikon:feature\\(' +
     escaped +
-    '\\)\\s*begin\\s*(?:\\*\\/\\}?|-->)?[ \\t]*\\r?\\n?';
+    '\\)\\s*begin[ \\t]*(?:\\*\\/\\}?|-->)?[ \\t]*\\r?\\n?';
   const endPart = BLOCK_END_RE_SRC.replace('NAME', escaped);
   re = new RegExp(beginPart + '[\\s\\S]*?' + endPart, 'g');
   featureRegexCache.set(feature, re);
@@ -112,11 +118,11 @@ function regexForVariantAxis(axis: string): RegExp {
   const beginPart =
     '[ \\t]*(?:\\/\\/|\\/\\*|\\{\\/\\*|#|<!--)\\s*@eikon:variant\\(' +
     escAxis +
-    '=([^)]+)\\)\\s*begin\\s*(?:\\*\\/\\}?|-->)?[ \\t]*\\r?\\n?';
+    '=([^)]+)\\)\\s*begin[ \\t]*(?:\\*\\/\\}?|-->)?[ \\t]*\\r?\\n?';
   const endPart =
     '[ \\t]*(?:\\/\\/|\\/\\*|\\{\\/\\*|#|<!--)\\s*@eikon:variant\\(' +
     escAxis +
-    '=\\1\\)\\s*end\\s*(?:\\*\\/\\}?|-->)?[ \\t]*\\r?\\n?';
+    '=\\1\\)\\s*end[ \\t]*(?:\\*\\/\\}?|-->)?[ \\t]*\\r?\\n?';
   re = new RegExp(beginPart + '[\\s\\S]*?' + endPart, 'g');
   variantRegexCache.set(axis, re);
   return re;
