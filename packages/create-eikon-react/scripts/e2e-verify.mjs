@@ -5,10 +5,21 @@
 // the assertion semantics are unchanged.
 
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
+import { TEMPLATE_COPY_SKIP_MIRROR } from './template-copy-skip.mjs';
+
 export async function verifyScenario(projectDir, expect) {
+  // Repo-internal artefacts (build output, scan histories, local agent
+  // config) must never reach a user's project. The scenarios run with
+  // `--no-install --no-git`, so even `node_modules` / `.git` are leaks here.
+  const leaked = (await readdir(projectDir)).filter((name) =>
+    TEMPLATE_COPY_SKIP_MIRROR.has(name)
+  );
+  if (leaked.length > 0) {
+    throw new Error(`repo-internal entries leaked into scaffold: ${leaked.join(', ')}`);
+  }
   for (const rel of expect.filesPresent) {
     if (!existsSync(path.join(projectDir, rel))) {
       throw new Error(`expected file present: ${rel}`);

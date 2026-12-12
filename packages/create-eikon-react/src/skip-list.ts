@@ -15,7 +15,8 @@
  *  Adding to this list means "no consumer of this template ever sees this
  *  on disk". Build artefacts (dist/), dependency caches (.vite, node_modules),
  *  IDE-local state (.turbo), incremental-build outputs (.tsbuildinfo), and
- *  source-repo bookkeeping (.git, .preview-cache) belong here. Anything a
+ *  source-repo bookkeeping (.git, .preview-cache, vibe-risk scan artefacts,
+ *  local agent config) belong here. Anything a
  *  user might reasonably want to read or edit after `create-eikon-react`
  *  does NOT — including `__tests__/`, `.agent/`, `tsconfig.*`, `vitest.*`.
  */
@@ -28,15 +29,17 @@
  * Names (basenames, not paths) that all template-copy code paths must skip.
  *
  * Lock-step consumers:
- *   - `packages/create-eikon-react/src/copy-template.ts`         (CLI → user)
- *   - `packages/create-eikon-react/scripts/sync-template.mjs`    (dev → publish)
- *   - `packages/preview-site/server/builder.ts`                  (preview copy)
- *   - `packages/preview-site/server/fingerprint.ts`              (preview hash)
- *   - `packages/preview-site/server/middleware.ts`               (/api/files)
+ *   - `packages/create-eikon-react/src/copy-template.ts`          (CLI → user)
+ *   - `packages/create-eikon-react/scripts/sync-template.mjs`     (dev → publish)
+ *   - `packages/create-eikon-react/scripts/e2e-verify.mjs`        (leak check)
+ *   - `packages/preview-site/server/builder-paths.ts`             (preview copy)
+ *   - `packages/preview-site/server/fingerprint.ts`               (preview hash)
+ *   - `packages/preview-site/server/simulate-strip-walk.ts`       (file panel)
  *
- * `sync-template.mjs` cannot import this file (it runs before tsup compiles
- * anything and Node-native ESM cannot resolve .ts), so it duplicates the
- * literal — `parity.test.ts` asserts the two stay equal.
+ * The `scripts/*.mjs` tooling cannot import this file (it runs before tsup
+ * compiles anything and Node-native ESM cannot resolve .ts), so
+ * `scripts/template-copy-skip.mjs` duplicates the literal —
+ * `__tests__/skip-list-parity.test.ts` asserts the two stay equal.
  */
 export const TEMPLATE_COPY_SKIP: ReadonlySet<string> = new Set([
   // npm / pnpm install output — re-installed locally by the user.
@@ -64,4 +67,17 @@ export const TEMPLATE_COPY_SKIP: ReadonlySet<string> = new Set([
   // subdirectory by this name into `template/`, every consumer of this
   // list will skip it.
   'template-snapshots',
+  // vibe-risk-analyzer scan artefacts (history, report dir, rc config).
+  // Repo-health bookkeeping for THIS monorepo — the scan writes its
+  // history file into template-react/ itself, and without these entries
+  // it shipped in the npm tarball and in every scaffold.
+  // (Comments here must not quote names: the parity test's regex would
+  // read any quoted token as a list entry.)
+  '.vibe-risk',
+  '.vibe-risk-history.json',
+  '.vibe-riskrc.json',
+  // Claude Code's per-checkout config (local settings, local skills). The
+  // template's portable agent protocol is .agent/; a .claude/ dir under
+  // template-react/ can only be a maintainer's local state.
+  '.claude',
 ]);
