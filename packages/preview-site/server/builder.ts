@@ -13,7 +13,7 @@ import {
   MAX_RETAINED_ERRORS,
 } from './builder-state';
 import { scheduleEviction } from './builder-eviction';
-import { runBuildGated } from './builder-run';
+import { runBuildGated, stopAcceptingBuilds } from './builder-run';
 import { BUILD_CONCURRENCY } from './builder-config';
 import { BUILD_TIMEOUT_MS, BuildTimeoutError } from './vite-runner';
 
@@ -115,6 +115,41 @@ export async function ensureBuild(inputs: BuildInputs): Promise<BuildState> {
   }
 
   return { hash, status: 'building' };
+}
+
+/**
+ * Resolve once the in-flight build for `hash` (if any) has settled. Never
+ * rejects — the outcome is read back via `isReady` / `getError`.
+ */
+export function waitForBuild(hash: string): Promise<void> {
+  return inflight.get(hash) ?? Promise.resolve();
+}
+
+/**
+ * `ensureBuild` + wait for the outcome. Used by the boot pre-warm and the
+ * Docker-time pre-baker, which need to know whether the build succeeded
+ * rather than just that it started.
+ */
+export async function buildAndWait(inputs: BuildInputs): Promise<BuildState> {
+  const first = await ensureBuild(inputs);
+  if (first.status !== 'building') return first;
+  await waitForBuild(first.hash);
+  if (isReady(first.hash)) return { hash: first.hash, status: 'ready' };
+  return {
+    hash: first.hash,
+    status: 'error',
+    error: errors.get(first.hash)?.message ?? 'build did not complete',
+  };
+}
+
+/**
+ * Shutdown helper: refuse new builds, then wait for the running ones to
+ * finish so none is killed between writing `dist/` and its `.build-ok`
+ * marker. Bounded by `BUILD_TIMEOUT_MS` (each build aborts itself).
+ */
+export async function drainBuilds(): Promise<void> {
+  stopAcceptingBuilds();
+  await Promise.allSettled([...inflight.values()]);
 }
 
 /**

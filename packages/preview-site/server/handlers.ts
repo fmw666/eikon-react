@@ -27,6 +27,7 @@
 import { type IncomingMessage, type ServerResponse } from 'node:http';
 
 import {
+  buildAndWait,
   clearAllCache,
   DEFAULT_INPUTS,
   ensureBuild,
@@ -83,7 +84,7 @@ export {
 //        (status also 'missing' when the hash is unknown → re-POST /api/build)
 //   GET  /api/files-tree?<6 params>                     -> { tree }
 //   GET  /api/file-content?<6 params>&path=...          -> { path, size, text }
-//   POST /api/clear-cache                               -> { ok: true }
+//   POST /api/clear-cache                               -> { ok: true }  (dev only)
 //   GET  /preview/<hash>/<file?>                        -> static file or SPA fallback
 //
 // Status is one of 'ready' | 'building' | 'error'. The shell polls
@@ -226,6 +227,11 @@ export async function handleFileContent(
   }
 }
 
+/**
+ * Dev-only: wipes every cached build. Deliberately NOT mounted by
+ * `prod.ts` — on the public site it would let any visitor delete the
+ * pre-baked bundles (and the directories of builds in flight).
+ */
 export async function handleClearCache(
   req: IncomingMessage,
   res: ServerResponse
@@ -235,9 +241,13 @@ export async function handleClearCache(
     res.end('POST only');
     return;
   }
-  await clearAllCache();
-  clearSimTreeCache();
-  sendJson(res, { ok: true });
+  try {
+    await clearAllCache();
+    clearSimTreeCache();
+    sendJson(res, { ok: true });
+  } catch (e) {
+    sendServerError(res, e);
+  }
 }
 
 /**
@@ -254,16 +264,19 @@ export function handleMetrics(_req: IncomingMessage, res: ServerResponse): void 
 }
 
 /**
- * Kick off a default-combo build immediately so the very first user
- * request lands on a warm cache. Both the dev plugin and the prod server
- * call this at boot; it never throws — failures are logged via the
- * passed-in logger so a broken default doesn't take the process down.
+ * Build the default combo so the very first user request lands on a warm
+ * cache. Both the dev plugin and the prod server call this at boot. It
+ * never rejects; it resolves once the build has settled and reports
+ * whether it succeeded (a failed build is otherwise only visible as a
+ * `build_failed` log line), so `prod.ts` can flag the machine degraded.
  */
-export function prewarmDefault(
-  log: (msg: string) => void = (m) => console.warn(m)
-): void {
-  void ensureBuild(DEFAULT_INPUTS).catch((e: unknown) => {
-    const msg = e instanceof Error ? e.message : String(e);
-    log(`[preview] default pre-warm failed: ${msg}`);
-  });
+export async function prewarmDefault(): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const state = await buildAndWait(DEFAULT_INPUTS);
+    return state.status === 'ready'
+      ? { ok: true }
+      : { ok: false, error: state.error ?? state.status };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
 }

@@ -89,7 +89,11 @@ export function clearAllErrors(): void {
   errors.clear();
 }
 
-/** Test-only escape hatch; never call from production code paths. */
+/**
+ * Wipe the whole on-disk cache and all build state. Dev-only (mounted as
+ * `POST /api/clear-cache` by the Vite plugin, never by `prod.ts`): it
+ * does not stop builds already running.
+ */
 export async function clearAllCache(): Promise<void> {
   await rm(CACHE_ROOT, RM_OPTS);
   errors.clear();

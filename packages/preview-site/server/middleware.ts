@@ -101,7 +101,11 @@ export function previewBuildPlugin(): Plugin {
       //
       // Kick off the default-combo build immediately so by the time the
       // user opens http://localhost:3100 the iframe is already warm.
-      prewarmDefault((m) => server.config.logger.warn(m));
+      void prewarmDefault().then((r) => {
+        if (!r.ok) {
+          server.config.logger.warn(`[preview] default pre-warm failed: ${r.error}`);
+        }
+      });
 
       // -- HTTP API ----------------------------------------------------
       server.middlewares.use('/api/template-rev', handleTemplateRev);
