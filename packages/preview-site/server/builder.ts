@@ -29,7 +29,7 @@ export {
 export { DEFAULT_INPUTS } from './build-inputs';
 export {
   getError,
-  clearError,
+  isBuilding,
   clearAllErrors,
   clearAllCache,
   touchHashServed,
@@ -66,8 +66,9 @@ export async function ensureBuild(inputs: BuildInputs): Promise<BuildState> {
 
   // A previous attempt errored; surface the failure instead of silently
   // retrying — UNLESS the error has aged past ERROR_TTL_MS, in which
-  // case we let a fresh attempt run (P4.7). Callers can also clear
-  // errors via clearError(hash) for an immediate retry.
+  // case we let a fresh attempt run (P4.7). The dev watcher also clears
+  // every error on a template edit (clearAllErrors) for an immediate
+  // retry.
   const prevErr = errors.get(hash);
   if (prevErr) {
     if (Date.now() - prevErr.at < ERROR_TTL_MS) {

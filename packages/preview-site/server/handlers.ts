@@ -30,6 +30,7 @@ import {
   clearAllCache,
   DEFAULT_INPUTS,
   ensureBuild,
+  isBuilding,
   isReady,
   getError,
 } from './builder';
@@ -79,6 +80,7 @@ export {
 //   GET  /api/template-rev                              -> { rev }
 //   POST /api/build           { ...params }            -> { hash, status }
 //   GET  /api/build-status?hash=...                     -> { hash, status }
+//        (status also 'missing' when the hash is unknown → re-POST /api/build)
 //   GET  /api/files-tree?<6 params>                     -> { tree }
 //   GET  /api/file-content?<6 params>&path=...          -> { path, size, text }
 //   POST /api/clear-cache                               -> { ok: true }
@@ -143,7 +145,15 @@ export function handleBuildStatus(
     sendJson(res, { hash, status: 'error', error: err });
     return;
   }
-  sendJson(res, { hash, status: 'building' });
+  if (isBuilding(hash)) {
+    sendJson(res, { hash, status: 'building' });
+    return;
+  }
+  // Not ready, not failed, not in flight: the process restarted (Fly
+  // auto-stop/start), the dir was evicted, or the error aged out. Saying
+  // 'building' here (as before) left the shell polling forever; 'missing'
+  // tells it to re-POST /api/build.
+  sendJson(res, { hash, status: 'missing' });
 }
 
 // ---------------------------------------------------------------------------

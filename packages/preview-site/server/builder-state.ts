@@ -69,13 +69,14 @@ export const SERVED_TTL_MS = 2 * 60_000;
  */
 export const ERROR_TTL_MS = 5 * 60_000;
 
+/** True while a build for `hash` is queued or running in this process. */
+export function isBuilding(hash: string): boolean {
+  return inflight.has(hash);
+}
+
 export function getError(hash: string): string | undefined {
   const entry = errors.get(hash);
   return entry?.message;
-}
-
-export function clearError(hash: string): void {
-  errors.delete(hash);
 }
 
 /**
