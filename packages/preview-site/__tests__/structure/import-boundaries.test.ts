@@ -104,22 +104,21 @@ describe('structure: import boundaries (PR-PV-001..005)', () => {
     expect(failures, failures.join('\n')).toEqual([]);
   });
 
-  it('PR-PV-003 — src/shell/** must not import landing/ (except the entry root + shared theme)', () => {
-    // Two documented, intentional exceptions — anything else is a violation:
-    //   1. src/shell/main.tsx is the composition root; it mounts LandingPage
-    //      to boot the app. An entry point is allowed to compose what it renders.
-    //   2. src/landing/theme/** is the site-wide theme + i18n system that the
-    //      embedded playground legitimately shares (28 of its 29 importers are
-    //      landing, so it lives under landing/). Shell may read theme/i18n but
-    //      NOTHING else in landing/ (a section, nav, changelog, a page, …).
+  it('PR-PV-003 — src/shell/** must not import landing/ (except the shared theme)', () => {
+    // One documented, intentional exception — anything else is a violation:
+    // src/landing/theme/** is the site-wide theme + i18n system that the
+    // embedded playground legitimately shares (most of its importers are
+    // landing, so it lives under landing/). Shell may read theme/i18n but
+    // NOTHING else in landing/ (a section, nav, changelog, a page, …).
+    // The app entry (src/main.tsx, which mounts LandingPage) sits above
+    // both trees, so it is not subject to this rule.
     const failures: string[] = [];
     for (const f of files) {
       if (!underSrc(f, 'shell/')) continue;
-      if (rel(f) === 'src/shell/main.tsx') continue; // exception 1
       for (const spec of importSources(readText(f))) {
         const r = resolveToPkgRel(f, spec);
         if (!r || !r.startsWith('src/landing/')) continue;
-        if (r.startsWith('src/landing/theme/')) continue; // exception 2
+        if (r.startsWith('src/landing/theme/')) continue; // shared theme
         failures.push(`${rel(f)} imports '${spec}' → '${r}' (the playground shell must stand alone).`);
       }
     }
