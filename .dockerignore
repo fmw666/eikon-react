@@ -33,3 +33,9 @@ Thumbs.db
 # Claude session scratch
 .claude
 .claude-tasks
+
+# Local env files — `COPY . .` would bake secrets into an image layer.
+# Templates stay so the image matches the repo.
+**/.env
+**/.env.*
+!**/.env.example

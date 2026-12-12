@@ -59,7 +59,7 @@ COPY . .
 # Absolute site URL baked into the canonical link + Open Graph/Twitter tags
 # at vite build time (see injectSiteUrl in vite.config.ts). Supplied by
 # fly.toml [build.args]; falls back to the placeholder default if unset, so
-# a build without it still succeeds (just with example.com URLs).
+# a build without it still succeeds (with the fly.dev URL below).
 ARG VITE_SITE_URL=https://eikon-react-preview.fly.dev
 ENV VITE_SITE_URL=$VITE_SITE_URL
 
@@ -67,9 +67,10 @@ ENV VITE_SITE_URL=$VITE_SITE_URL
 # sequence so a future bumping of either side stays in lock-step.
 RUN pnpm --filter @eikon/preview build:all
 
-# Pre-bake the single max-capability preview shell so first-paint on any
-# deployed URL hits a hot cache. Playground params are runtime state now;
-# file/code truth comes from simulate-strip rather than separate Vite
+# Pre-bake one max-capability preview shell per `ui` value (the only
+# scaffold-time build axis; everything else is runtime state pushed over
+# postMessage) so first-paint on any deployed URL hits a hot cache.
+# File/code truth comes from simulate-strip rather than separate Vite
 # builds. Pre-baked dirs land in
 # packages/template-react/.preview-cache/<hash>/ and survive the
 # `COPY --from=builder /app /app` in the runner stage. See
@@ -96,7 +97,8 @@ COPY --from=builder /app /app
 EXPOSE 8080
 
 # Healthz keeps Fly's autoscaler honest: the route is implemented
-# directly in `server/prod.ts` and just returns 200 OK. `--no-warnings`
+# directly in `server/prod.ts` and returns 503 until the boot scrub
+# finishes, then 200 ("ok" / "degraded"). `--no-warnings`
 # (P4.27) suppresses Node's experimental-API banner so a healthy probe
 # doesn't pollute the Fly machine logs every 30s.
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
