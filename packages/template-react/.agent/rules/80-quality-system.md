@@ -52,7 +52,7 @@ The 12 specs map 1:1 to the structural concerns in
 | `src-root.test.ts` | `src/` root has only `main.tsx`/`App.tsx`/`vite-env.d.ts` + 4 fixed dirs |
 | `tests-root.test.ts` | `__tests__/` has setup/test-utils + the 4 fixed subfolders; no loose specs |
 | `repo-root-files.test.ts` | Every config file the workflow assumes exists; `package.json` has the full script set |
-| `boundary-imports.test.ts` | Rules 1–5 of the import boundary contract enforced via filesystem scan |
+| `boundary-imports.test.ts` | Rules 1–6 of the import boundary contract enforced via filesystem scan (6 = PR-012) |
 | `marker-balance.test.ts` | Per-file balance of `@eikon:variant(axis=value) begin / end` pairs across `src/**/*.{ts,tsx,css}` + root `index.html` |
 
 When adding a new feature, the first three (`feature-shape`,

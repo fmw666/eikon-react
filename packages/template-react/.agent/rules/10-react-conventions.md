@@ -132,5 +132,5 @@ Files under ~15 lines whose only content is one or two imports plus a single re-
 ## Anti-patterns to avoid
 
 - `default export` is acceptable for `main.tsx`-style entries but **prefer named exports** for components and hooks. Named exports improve grep-ability and IDE refactor safety.
-- Do not put network requests directly in components. Put them in `services/` and call from hooks (`useFooQuery`) or events.
+- Do not put network requests directly in components. Put them in a feature's service layer (data-layer features: `services/` + facade) or a `hooks/use<Foo>Query.ts` hook (pure-client features talking to a fixed backend — a `services/` dir would make the feature data-layer), and call them from hooks or event handlers.
 - Do not store derivable values in state; derive them during render or with `useMemo` when expensive.
