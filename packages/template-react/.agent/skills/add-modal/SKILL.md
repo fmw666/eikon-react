@@ -31,7 +31,14 @@ confirmation", "add a side drawer", "build a command palette", or
 "trigger the sign-in flow from anywhere".
 
 The template ships three Modal-shaped primitives plus one fully-built
-feature-level Modal — pick by intent, not by aesthetics.
+feature-level Modal — pick by intent, not by aesthetics. Note that
+`sheet.tsx` is file-gated by `@eikon:variant(layout=mobile-drawer) file`:
+it only survives in projects scaffolded with `--layout mobile-drawer`
+(see [rules/50-ui-axis.md](../../rules/50-ui-axis.md)). If
+`src/shared/ui/sheet.tsx` is missing, copy it from the template repo
+(dropping its first-line marker) or, under `--ui shadcn` / `--ui
+animate-ui`, add it from that registry before using the Sheet recipes
+below.
 
 ## Decision tree
 
@@ -47,7 +54,7 @@ What's the overlay for?
 │           └─► Sheet         @/shared/ui/sheet
 │
 ├─ "Keyboard-first searchable menu (⌘K, action menu)"
-│           └─► Command       @/shared/ui/command       (examples-feature gated; see below)
+│           └─► Command       @/shared/ui/command
 │
 └─ "Globally-openable surface — any route can trigger it"
     (auth, role switcher, app-wide composer)
@@ -65,11 +72,13 @@ mounting tree).
 ### 1. Confirmation Dialog (destructive action)
 
 The exact pattern used by `<TaskCard onDelete={…} />` — see
-[src/features/tasks/components/TaskCard.tsx](../../src/features/tasks/components/TaskCard.tsx).
+[src/features/tasks/components/TaskCard.tsx](../../../src/features/tasks/components/TaskCard.tsx).
 
-1. Add a `Trash2` icon button next to the row primary content; stop
-   propagation in its `onClick` so it doesn't bubble into the row's
-   own activate handler.
+1. Add a `Trash2` icon button next to the row's primary content. If
+   the row itself is clickable, make the **title** a native `<button>`
+   with a stretched `::after` overlay and keep the trash button a
+   raised sibling (`relative z-10`) — never put a button inside a
+   `role="button"` container (axe `nested-interactive`).
 2. Hold an `open` state in the component (`React.useState`).
 3. Render `<Dialog open onOpenChange>` with `<DialogContent>` →
    `<DialogTitle>` + `<DialogDescription>` + a `<DialogFooter>`
@@ -79,19 +88,19 @@ The exact pattern used by `<TaskCard onDelete={…} />` — see
    `onDelete()` (intent callback). The parent owns the store
    mutation + toast — do NOT call `tasksStore.deleteTask()` directly
    from the row; keep the row presentational.
-5. i18n keys live under the feature's namespace
-   (`tasks.delete.confirmTitle`, `tasks.delete.confirmBody`,
-   `tasks.delete.cancel`, `tasks.delete.confirm`). Mirror to every
-   shipped locale.
+5. i18n keys live in the feature's namespace, unprefixed
+   (`delete.confirmTitle`, `delete.confirmBody`, `delete.cancel`,
+   `delete.confirm` in `tasks/i18n/<lng>.json`, read with
+   `useTranslation('tasks')`). Mirror to every shipped locale.
 6. Tests cover: button hidden when callback omitted, click doesn't
-   bubble to the row, `onDelete` only fires after confirm, cancel
+   trigger the row's own action, `onDelete` only fires after confirm, cancel
    does NOT fire it. Use `screen.getByRole('dialog')` + `within(dialog)`
    to scope queries.
 
 ### 2. Form Dialog
 
 See the `FormDialog` helper in
-[src/features/examples/pages/DialogShowcasePage.tsx](../../src/features/examples/pages/DialogShowcasePage.tsx).
+[src/features/examples/pages/DialogShowcasePage.tsx](../../../src/features/examples/pages/DialogShowcasePage.tsx).
 
 1. Local `useState` per input — never push form values to a global
    store unless the form intentionally crosses routes.
@@ -125,25 +134,32 @@ Two `<Dialog>` roots: outer parent, inner confirm. Both controlled,
 both with their own `open` state. Closing the inner one leaves the
 outer open — Radix's portal stack handles z-index automatically.
 Pattern: see `NestedDialogDemo` in
-[src/features/examples/pages/DialogShowcasePage.tsx](../../src/features/examples/pages/DialogShowcasePage.tsx).
+[src/features/examples/pages/DialogShowcasePage.tsx](../../../src/features/examples/pages/DialogShowcasePage.tsx).
 
 ### 5. Side Sheet (drawer)
 
 ```tsx
-<Sheet side="right">
+<Sheet>
   <SheetTrigger asChild><Button>Open</Button></SheetTrigger>
-  <SheetContent description="…">
-    <SheetHeader><SheetTitle>…</SheetTitle></SheetHeader>
-    <SheetBody>…</SheetBody>
+  <SheetContent side="right">
+    <SheetHeader>
+      <SheetTitle>…</SheetTitle>
+      <SheetDescription>…</SheetDescription>
+    </SheetHeader>
+    <div className="min-h-0 flex-1 overflow-y-auto">…</div>
     <SheetFooter>…</SheetFooter>
   </SheetContent>
 </Sheet>
 ```
 
-- The `description` prop satisfies Radix's a11y contract; pass `""`
-  to opt out explicitly when no description is appropriate.
-- `SheetBody` already owns its own `overflow-y-auto` — long content
-  scrolls independently while header/footer stay pinned.
+- `side` lives on `<SheetContent>` (default `right`), matching the
+  shadcn / animate-ui API. There is no `description` prop and no
+  `SheetBody` export.
+- Render `<SheetDescription>` for Radix's a11y contract; when a
+  description is genuinely inappropriate, pass
+  `aria-describedby={undefined}` to `<SheetContent>` instead.
+- Long content: wrap it in your own `overflow-y-auto` region so the
+  header/footer stay pinned.
 - For `side="bottom"` / `side="top"`, the panel grows to fit content
   up to `max-h-[80vh]` — no extra config needed.
 
@@ -196,7 +212,7 @@ Important:
 
 When the trigger needs to live anywhere — topbar, a deep page, a
 toast action — mount the Modal at provider scope and drive it from
-a store. See [src/features/auth](../../src/features/auth) for the
+a store. See [src/features/auth](../../../src/features/auth) for the
 canonical implementation.
 
 Required pieces:
@@ -217,12 +233,14 @@ Required pieces:
 5. **Trigger button** (optional, e.g. `SignInButton`) — pulled out
    when more than one layout needs to drop the trigger into its
    chrome. See
-   [features/auth/components/SignInButton.tsx](../../src/features/auth/components/SignInButton.tsx).
+   [features/auth/components/SignInButton.tsx](../../../src/features/auth/components/SignInButton.tsx).
 6. **Provider mount** — add `<XModalMount />` next to `<Toaster />`
-   in [src/app/providers.tsx](../../src/app/providers.tsx).
+   in [src/app/providers.tsx](../../../src/app/providers.tsx).
 7. **Public barrel** (`features/<name>/index.ts`) — export the
-   selectors, the Mount, and the trigger; **don't** export the
-   internal store directly.
+   selectors (including the `use<X>Actions` bundle), the Mount, the
+   trigger, the service facade and the store. `feature-public-api.test.ts`
+   requires a data-layer barrel to export `<name>Store` (for tests and
+   devtools only — components still read through selectors).
 
 Tests follow the auth feature shape:
 

@@ -2,7 +2,7 @@ Audit the `packages/create-eikon-react/` package in this monorepo. This is a pub
 - `src/index.ts` (entry, parseArgs, scaffold flow)
 - `src/strip-features.ts` (variant strip logic)
 - `src/apply-ui-snapshot.ts` (copies pre-baked UI library snapshots into the project at scaffold time)
-- `src/inject-html-variants.ts`, `src/skip-list.ts`, `src/copy-tree.ts`, `src/copy-template.ts`
+- `src/inject-html-variants.ts`, `src/skip-list.ts`, `src/copy-template.ts`
 - `src/init-git.ts`, `src/install-deps.ts`
 - `scripts/sync-template.mjs`, `scripts/e2e.mjs`, `scripts/smoke.mjs`, `scripts/sync-ui-snapshots.mjs`
 - `template-snapshots/{shadcn,animate-ui}/` (pre-baked UI lib snapshots)

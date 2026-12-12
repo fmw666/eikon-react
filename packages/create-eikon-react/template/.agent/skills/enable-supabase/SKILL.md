@@ -19,7 +19,7 @@ The template has **two** supported ways to talk to Supabase from a feature:
 | Path | When to use | Where it lives |
 |---|---|---|
 | **Service factory** (Mock + Supabase) | Feature needs the same UI to work against an in-memory mock (demos, tests) AND a real backend | `features/<feature>/services/{interfaces,implementations,factory}/` |
-| **Direct TanStack Query** | Feature has only ever one backend; no Mock needed | `features/<feature>/services/<feature>Api.ts` + `hooks/use<X>Query.ts` |
+| **Direct TanStack Query** | Feature has only ever one backend; no Mock needed | `features/<feature>/hooks/use<X>Query.ts` (no `services/` dir — see path B) |
 
 The template ships with the factory path turned on by default (see the `tasks` feature). Pick a path on the first call — converting between them later is non-trivial.
 
@@ -35,7 +35,7 @@ The template ships with the factory path turned on by default (see the `tasks` f
    If any of these are missing, the template was scaffolded with `--no-supabase`. Re-install the dependency and recreate the file:
 
    ```bash
-   pnpm --filter @eikon/react add @supabase/supabase-js
+   pnpm add @supabase/supabase-js
    ```
 
    ```ts
@@ -59,30 +59,38 @@ The template ships with the factory path turned on by default (see the `tasks` f
    ```ts
    /**
     * @file serviceConfig.ts
-    * @description Global runtime toggle: whether the app should use the in-memory
-    * Mock service implementations or the real backend (Supabase). Read by every
-    * feature's service factory.
+    * @description Global service-layer toggle used by feature service factories.
     */
 
-   const hasSupabaseEnv =
+   interface ServiceConfig {
+     readonly useMock: boolean;
+   }
+
+   const useMock: boolean =
+     // @eikon:feature(supabase) begin
+     import.meta.env.VITE_USE_MOCK !== 'true' &&
      Boolean(import.meta.env.VITE_SUPABASE_URL) &&
-     Boolean(import.meta.env.VITE_SUPABASE_ANON_KEY);
+     Boolean(import.meta.env.VITE_SUPABASE_ANON_KEY)
+       ? false
+       : // @eikon:feature(supabase) end
+         true;
 
-   // @eikon:feature(supabase) begin
-   const explicitMock = import.meta.env.VITE_USE_MOCK === 'true';
-   const useMock = explicitMock || !hasSupabaseEnv;
-   // @eikon:feature(supabase) end
-   // When the supabase feature is stripped, fall back to:
-   //   const useMock = true;
-
-   export const serviceConfig = { useMock } as const;
+   export const serviceConfig: ServiceConfig = Object.freeze({ useMock });
+   export type { ServiceConfig };
    ```
+
+   This mirrors the shipped [serviceConfig.ts](../../../src/shared/services/config/serviceConfig.ts).
+   The marker-wrapped ternary is the only branch that can yield `false`, so
+   `--no-supabase` collapses the expression to the trailing `true`. Don't
+   write it as `… || true` — that is `true` unconditionally.
 
 2. **Configure environment.** Copy `.env.example` to `.env` and fill in:
 
    ```
    VITE_SUPABASE_URL=https://<project>.supabase.co
    VITE_SUPABASE_ANON_KEY=<anon key>
+   # optional: force the Mock services even with the vars above set
+   VITE_USE_MOCK=true
    ```
 
    Anon keys are public by design; service-role keys are NEVER committed and never go into `VITE_*` vars (those are bundled into the client).
@@ -93,10 +101,10 @@ The template ships with the factory path turned on by default (see the `tasks` f
 
 **This is the default.** Use whenever the user wants the demo to work without env vars but still hit real Supabase in production. The `tasks` feature is the canonical example.
 
-Follow [add-data-feature/SKILL.md](../add-data-feature/SKILL.md) — it scaffolds the whole layered structure (`interfaces/implementations/factory/facade/store/selectors`) end-to-end. The Supabase-specific bits are:
+Follow [add-data-feature/SKILL.md](../add-data-feature/SKILL.md) — it scaffolds the whole layered structure (`services/{interfaces,implementations,factory}/` + the `services/<feature>Service.ts` facade + `store/` + `selectors/`) end-to-end. The Supabase-specific bits are:
 
 - `services/implementations/Supabase<Feature>Service.ts` opens with `// @eikon:feature(supabase) file` **on line 1** so the strip removes it whole. The marker is only honoured when it is the first line of the file — see `.agent/README.md` for the full grammar.
-- `services/factory/<feature>ServiceFactory.ts` wraps the supabase import AND the `!useMock` branch in `@eikon:feature(supabase) begin/end` markers so the stripped factory unconditionally returns the Mock implementation.
+- `services/factory/<feature>ServiceFactory.ts` wraps the `serviceConfig` import, the supabase impl import AND the `!useMock` branch in `@eikon:feature(supabase) begin/end` markers so the stripped factory unconditionally returns the Mock implementation.
 
 ### Minimal Supabase service example
 
@@ -109,7 +117,7 @@ import type { <Thing>, Create<Thing>Input } from '../../types';
 const TABLE = '<table>';
 
 class Supabase<Feature>Service implements I<Feature>Service {
-  async getAll(): Promise<<Thing>[]> {
+  async get<Things>(): Promise<<Thing>[]> {
     const { data, error } = await supabase
       .from(TABLE)
       .select('*')
@@ -118,7 +126,7 @@ class Supabase<Feature>Service implements I<Feature>Service {
     return (data ?? []) as <Thing>[];
   }
 
-  async add(input: Create<Thing>Input): Promise<<Thing>> {
+  async add<Thing>(input: Create<Thing>Input): Promise<<Thing>> {
     const { data, error } = await supabase
       .from(TABLE)
       .insert(input)
@@ -145,22 +153,24 @@ export { Supabase<Feature>Service };
 
 Use when the feature has no Mock requirement. Skip the factory boilerplate.
 
-1. **Create a service module** inside the consuming feature:
-
-   ```
-   src/features/<feature>/services/<feature>Api.ts
-   ```
+1. **Create a query module** inside the consuming feature — the fetch
+   function and the TanStack Query hook live together in `hooks/`. Do
+   **not** add a `services/` directory: the structure tests treat any
+   feature with `services/` as a data-layer feature and then require the
+   whole path-A tree.
 
    ```ts
+   // @eikon:feature(supabase) file
    /**
-    * @file <feature>Api.ts
-    * @description Thin async wrappers around the supabase client for the <Feature> feature.
+    * @file use<Thing>Query.ts
+    * @description Supabase fetcher + TanStack Query hook for the <Feature> feature.
     */
 
-   // @eikon:feature(supabase) file
+   import { useQuery } from '@tanstack/react-query';
+
    import { supabase } from '@/shared/supabase';
 
-   export async function fetch<Thing>s() {
+   async function fetch<Thing>s() {
      const { data, error } = await supabase
        .from('<table>')
        .select('*')
@@ -168,21 +178,20 @@ Use when the feature has no Mock requirement. Skip the factory boilerplate.
      if (error) throw error;
      return data ?? [];
    }
-   ```
 
-2. **Wrap calls in TanStack Query** (the `QueryClientProvider` is mounted by default in `src/app/providers.tsx`):
-
-   ```ts
-   // src/features/<feature>/hooks/use<Thing>Query.ts
-   import { useQuery } from '@tanstack/react-query';
-   import { fetch<Thing>s } from '../services/<feature>Api';
-
-   export function use<Thing>Query() {
+   function use<Thing>Query() {
      return useQuery({ queryKey: ['<feature>', '<thing>s'], queryFn: fetch<Thing>s });
    }
+
+   export { fetch<Thing>s, use<Thing>Query };
    ```
 
-3. **Mock the supabase module in tests** the same way as path A:
+   The `file` marker must be on line 1 (above the banner) or the strip
+   ignores it. The `QueryClientProvider` is mounted by default in
+   `src/app/providers.tsx`. Anything that imports this hook is
+   Supabase-only too and needs the same gating.
+
+2. **Mock the supabase module in tests** the same way as path A:
 
    ```ts
    vi.mock('@/shared/supabase', () => ({
@@ -230,10 +239,10 @@ RLS must be enabled on every table the client touches. The anon key is public; w
 ## Completion checklist
 
 - [ ] `.env` contains valid `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-- [ ] Either every Supabase call goes through a feature's `services/implementations/Supabase<X>Service.ts` (path A) or through `services/<feature>Api.ts` + `hooks/use<X>Query.ts` (path B).
+- [ ] Either every Supabase call goes through a feature's `services/implementations/Supabase<X>Service.ts` (path A) or through `hooks/use<X>Query.ts` (path B).
 - [ ] No component imports `supabase` directly.
 - [ ] Every supabase-touching file or import has the `@eikon:feature(supabase)` marker so `--no-supabase` strips cleanly.
-- [ ] Path A: factory has supabase markers around BOTH the import and the `!useMock` branch.
+- [ ] Path A: factory has supabase markers around the `serviceConfig` import, the impl import and the `!useMock` branch.
 - [ ] Tests mock `@/shared/supabase`; no real network calls.
 - [ ] RLS policies exist for every accessed table.
 - [ ] No service-role key in the frontend bundle (only anon).

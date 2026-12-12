@@ -2,15 +2,19 @@
  * @file TaskCard.tsx
  * @description Compact card for a single task in the index list.
  *
- * Surfaces title, description and a translated status badge. Activates
- * via mouse click or keyboard (Enter / Space) when `onClick` is given.
+ * Surfaces title, description and a translated status badge. When
+ * `onClick` is given, the title renders as a native `<button>` whose
+ * `::after` overlay stretches across the whole card, so a click anywhere
+ * on the card (or Enter / Space on the focused title) activates it.
  *
  * When `onDelete` is supplied, the card additionally renders a Trash icon
  * button in the header row that opens a destructive confirmation dialog;
  * confirming awaits the parent-supplied callback (the parent typically
  * pairs it with `useTaskActions().deleteTask` + a success toast). The
- * trash button stops propagation so it never triggers the card's own
- * `onClick` navigation.
+ * trash button is a sibling of the title button (raised above the
+ * overlay), never nested inside an interactive element — a card with
+ * `role="button"` wrapping a real button is an a11y violation
+ * (nested-interactive) that screen readers flatten.
  */
 
 // =================================================================================================
@@ -107,16 +111,6 @@ function TaskCard({ task, onClick, onDelete, className }: TaskCardProps) {
   return (
     <>
       <Card
-        role={onClick ? 'button' : undefined}
-        tabIndex={onClick ? 0 : undefined}
-        onClick={onClick}
-        onKeyDown={(e) => {
-          if (!onClick) return;
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onClick();
-          }
-        }}
         className={cn(
           // The hover surface is shadow-lift + a subtle border tint, NOT
           // an `--color-accent` flip. Flipping the card surface fights
@@ -126,7 +120,7 @@ function TaskCard({ task, onClick, onDelete, className }: TaskCardProps) {
           onClick &&
             cn(
               cardHoverableClass,
-              'cursor-pointer hover:border-[var(--color-foreground)]/15 focus-visible:border-[var(--color-foreground)]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]'
+              'cursor-pointer hover:border-[var(--color-foreground)]/15 has-[[data-task-card-link]:focus-visible]:border-[var(--color-foreground)]/15 has-[[data-task-card-link]:focus-visible]:ring-2 has-[[data-task-card-link]:focus-visible]:ring-[var(--color-ring)]'
             ),
           !onClick && 'cursor-default',
           className
@@ -136,7 +130,18 @@ function TaskCard({ task, onClick, onDelete, className }: TaskCardProps) {
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex items-center gap-2">
               <h3 className="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold leading-snug tracking-tight">
-                {task.title}
+                {onClick ? (
+                  <button
+                    type="button"
+                    data-task-card-link=""
+                    onClick={onClick}
+                    className="block w-full cursor-pointer truncate text-left after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:outline-none"
+                  >
+                    {task.title}
+                  </button>
+                ) : (
+                  task.title
+                )}
               </h3>
               <span
                 className={cn(
@@ -157,7 +162,7 @@ function TaskCard({ task, onClick, onDelete, className }: TaskCardProps) {
               </p>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-0.5 self-start">
+          <div className="relative z-10 flex shrink-0 items-center gap-0.5 self-start">
             {onDelete && (
               <Button
                 type="button"
@@ -165,15 +170,7 @@ function TaskCard({ task, onClick, onDelete, className }: TaskCardProps) {
                 variant="ghost"
                 aria-label={t('delete.button')}
                 className="h-7 w-7 opacity-60 transition-[opacity,colors] hover:bg-[var(--color-destructive)]/10 hover:text-[var(--color-destructive)] hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setConfirmOpen(true);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.stopPropagation();
-                  }
-                }}
+                onClick={() => setConfirmOpen(true)}
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>

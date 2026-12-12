@@ -46,7 +46,7 @@ warrant a release on their own:
 
 - `packages/preview-site/**` — deployed to Fly, not npm
 - `packages/create-eikon-react/scripts/**` — not in `files`
-- `packages/create-eikon-react/__tests__/**` — not in `files`
+- `packages/create-eikon-react/src/__tests__/**` — bundled away by tsup, not shipped
 - repo root, Dockerfile, `.github/`, `.claude/` — not in `files`
 
 ## Steps
@@ -162,8 +162,9 @@ verification against the live npm registry. Suggest running
 ## What this skill does NOT do
 
 - Does NOT decide on releases for `@eikon/preview` or `@eikon/react` —
-  they're private. Their commits ride main; preview-site auto-deploys to
-  Fly on push.
+  they're private. Their commits ride main; preview-site is deployed to
+  Fly separately (`fly deploy` with the root `Dockerfile` / `fly.toml`; no
+  workflow in `.github/` deploys it).
 - Does NOT auto-publish. The publish itself is a manual step the user
   approves after seeing the analysis.
 - Does NOT regenerate CHANGELOG.md — there isn't one in this repo; the

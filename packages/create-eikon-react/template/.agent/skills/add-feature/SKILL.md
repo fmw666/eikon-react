@@ -28,7 +28,7 @@ Does the feature need to swap between Mock and real backend at runtime
   └── YES → Use the **add-data-feature** skill instead.
             See ../add-data-feature/SKILL.md
   └── NO  → Use TanStack Query for the data layer; follow steps 1–11 below
-            and add a thin `services/<feature>Api.ts` + `hooks/use<X>Query.ts`.
+            and add a `hooks/use<X>Query.ts` (fetch function + query hook).
 ```
 
 Examples:
@@ -47,7 +47,6 @@ Examples:
    ├── components/
    ├── hooks/              # only if you have feature-scoped use* hooks
    ├── stores/             # plural — pure-client shape
-   ├── services/           # only if you have backend calls (with TanStack Query)
    ├── pages/
    ├── i18n/               # per-feature translation namespace
    │   ├── en.json
@@ -150,7 +149,7 @@ Examples:
    `src/shared/i18n/locales/<lng>/common.json`.
 
 9. **Write tests.** At minimum:
-   - One test per non-trivial function in `stores/` or `services/`.
+   - One test per non-trivial function in `stores/` or `hooks/`.
    - One render test per page asserting the user-facing contract.
 
 10. **Apply the v1 file banner** to every new `.ts` / `.tsx` file you created (file header, `// ===` section separators, `// --- Group ---` import sub-headers). See [rules/10-react-conventions.md](../../rules/10-react-conventions.md).
@@ -163,13 +162,18 @@ Add to the pure-client shape:
 
 ```
 src/features/<name>/
-├── services/
-│   └── <name>Api.ts          # thin async functions that call supabase/fetch
 └── hooks/
-    └── use<X>Query.ts        # TanStack Query wrapper
+    └── use<X>Query.ts        # thin async fetch function(s) + the TanStack Query hook
 ```
 
-Then consume `useXQuery()` from the page. Don't introduce the `interfaces/implementations/factory/` subfolders — that's the swappable-backends pattern and adds boilerplate the feature doesn't need.
+Then consume `useXQuery()` from the page. **Do not create a `services/`
+directory** for this: the structure tests classify any feature that has
+`services/` as a data-layer feature (`__tests__/structure/_helpers.ts`
+`detectFeatureShape`) and then require the full `store/` + `selectors/` +
+`services/{interfaces,implementations,factory}` tree. Likewise don't
+introduce the `interfaces/implementations/factory/` subfolders — that's
+the swappable-backends pattern and adds boilerplate the feature doesn't
+need.
 
 ## Completion checklist
 
@@ -191,5 +195,5 @@ Then consume `useXQuery()` from the page. Don't introduce the `interfaces/implem
 - Picking the swappable-backends shape "to be safe" when the feature has no Mock requirement — that's a lot of boilerplate (5+ extra files) for no gain. Use TanStack Query directly.
 - Picking the pure-client shape when the feature needs Mock+Supabase — refactoring later requires renaming `stores/` → `store/` and splitting the file into selectors + service.
 - Importing another feature's component directly (`@/features/foo/components/Bar`). Use that feature's `index.ts` barrel.
-- Putting cross-feature helpers in this feature's `hooks/` or `services/`. Promote them to `src/shared/`.
-- Hard-coding visible strings instead of using `t('<name>.key')`.
+- Putting cross-feature helpers in this feature's `hooks/`. Promote them to `src/shared/`.
+- Hard-coding visible strings instead of `useTranslation('<name>')` + unprefixed `t('key')`.

@@ -24,8 +24,8 @@ Use **BCP 47** (hyphen-separated, lowercase script tag):
   to differentiate
 
 Do **not** use underscores (`zh_TW`) — i18next + the browser
-LanguageDetector both expect the hyphen form, and the
-`languageChanged` cache key normalises on it.
+LanguageDetector both expect the hyphen form, and the bundle loader
+looks files up by the exact code.
 
 If the new language is just a regional variant of an existing one
 (e.g. `en-GB` on top of `en`), set its `fallbackLng` to the base
@@ -60,8 +60,9 @@ No other edit to `index.ts` is required: the
 
 Create `src/shared/i18n/locales/<new-lng>/common.json` mirroring the
 key set of `en/common.json` (line for line). At time of writing
-`common.json` covers `nav.*` and `notFound.*` — the file is small
-enough to translate by hand.
+`common.json` covers `nav.*`, `actions.*`, `theme.*`, `language.*`,
+`footer.*` and `notFound.*` — the file is small enough to translate by
+hand.
 
 Use `en/common.json` as the source of truth for key order. Keep the
 order identical across locales — it makes diff review during code
@@ -75,18 +76,26 @@ the English file and translate values in-place.
 
 The eager glob in
 [__tests__/setup.ts](../../../__tests__/setup.ts) auto-discovers the
-new files — no test config edit is needed.
+new files, but the test-time i18next instance has its own
+`supportedLngs: ['en', 'zh']` list — add the new code there too if any
+test switches to it.
 
 If you skip this step for a feature, react-i18next falls back to
 `common` then to the literal key string for that feature only — the
 breakage is silent and per-page, so verify in dev (`localStorage.i18nextLng`
 = '<new-lng>'; refresh) AND via the coverage check in step 6.
 
-## Step 4 — (optional) wire a language switcher
+## Step 4 — check the language switcher
 
-The template ships **without** a UI switcher because product needs
-vary (split a marketing site by hostname vs. let users pick from a
-dropdown). The actual API surface is tiny:
+The template already ships
+[src/shared/ui/language-switcher.tsx](../../../src/shared/ui/language-switcher.tsx),
+an icon button that cycles through the supported languages; every
+`*RootLayout.tsx` variant in `src/app/layouts/` renders it. Give the new
+language a label under `language.*` in every `common.json` and a short
+badge in the switcher's `SHORT_LABEL` map (TypeScript flags the missing
+entry once `SUPPORTED_LANGS` grows).
+
+Under the hood a switch is just:
 
 ```ts
 import i18n from '@/shared/i18n';
@@ -94,15 +103,10 @@ import i18n from '@/shared/i18n';
 await i18n.changeLanguage('<new-lng>');
 ```
 
-The `languageChanged` handler in
-[src/shared/i18n/index.ts](../../../src/shared/i18n/index.ts) listens
-for the event and lazily fetches every currently-loaded namespace's
-bundle in the new language. The user's choice persists via
-`localStorage` (see `detection.caches`).
-
-Place the switcher in
-[src/app/layouts/RootLayout.tsx](../../../src/app/layouts/RootLayout.tsx)
-next to the nav so it's visible app-wide.
+i18next then asks the `i18next-resources-to-backend` loader in
+[src/shared/i18n/index.ts](../../../src/shared/i18n/index.ts) for every
+currently-loaded namespace in the new language. The user's choice
+persists via `localStorage` (see `detection.caches`).
 
 ## Step 5 — (optional) adjust fallback chains
 
@@ -156,9 +160,9 @@ check in CI instead — that's the canonical tool.
 ## Step 7 — run the test suite
 
 ```bash
-pnpm --filter @eikon/react test
-pnpm --filter @eikon/react typecheck
-pnpm --filter @eikon/react lint
+pnpm test
+pnpm typecheck
+pnpm lint
 ```
 
 The eager glob means every new bundle is bundled into the test

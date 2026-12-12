@@ -43,13 +43,13 @@ The strip engine — the line-level `@eikon:variant` / `@eikon:feature` block re
 
 ### Why there's no per-permutation matrix CI
 
-The question naturally arises: with axes like `platform × supabase × pm × design × ui × layout × toastPosition`, shouldn't CI run all 4000+ combinations through `strip → vite build`? No, because three independent guard rails already cover that surface:
+The question naturally arises: with axes like `platform × supabase × pm × design × ui × layout × toastPosition`, shouldn't CI run every combination through `strip → vite build`? (12 platform × layout pairs × 22 designs × 3 UI sources × 4 toast positions × 2 Supabase choices is 6,336 distinct templates — 19,008 once the package manager is counted.) No, because three independent guard rails already cover that surface:
 
 1. **`template-react`'s own test suite runs with every variant alive** — a strictly stronger condition than any single stripped subset. If a variant's import or dispatch entry would break a stripped build, it breaks the workspace test suite first.
 2. **The strip engine itself is unit-tested** in both `create-eikon-react` (block pairing, marker syntax, file-level removal) and `preview-site` (`__tests__/strip-drift.test.ts` checks the simulator's output against the real CLI strip).
 3. **`pnpm e2e` runs the full chain on representative scenarios** — `npm pack` the CLI, install the tarball into a throwaway sandbox, scaffold a project, then `pnpm install && pnpm typecheck && pnpm test && pnpm lint && pnpm build` *inside* the generated project. That's the smoke test for the strip → distribute → run pipeline.
 
-A 4032-cell matrix on top of those three would catch nothing they don't, while burning CI minutes proportional to the cross-product of every axis.
+A full cross-product matrix on top of those three would catch nothing they don't, while burning CI minutes proportional to the cross-product of every axis.
 
 ## Quick start (consumers)
 
@@ -62,8 +62,9 @@ pnpm create eikon-react my-app
 The CLI is interactive and will ask:
 
 - Project name (positional arg lets you skip the prompt)
-- **Platform target** — `web` (browser, default), `desktop` (Tauri 2 shell), or `mobile` (Capacitor shell)
 - Whether to include **Supabase** (auth + db + storage scaffolding)
+- **Platform target** — `web` (browser, default), `desktop` (Tauri 2 shell), or `mobile` (Capacitor shell)
+- **Design** preset (22 choices), **layout** (narrowed per platform), **UI** source (`animate-ui` / `shadcn` / `custom`) and **toast position**
 - Package manager (pnpm / npm / bun)
 - Install deps and `git init` now or later
 
@@ -77,6 +78,10 @@ Non-interactive flags exist for CI scripting:
 npx create-eikon-react my-app \
   --yes \
   --platform desktop \
+  --design linear \
+  --layout sidebar \
+  --ui animate-ui \
+  --toast-position bottom-right \
   --no-supabase \
   --pm pnpm \
   --no-install --no-git
@@ -119,7 +124,12 @@ trade-offs and prerequisites.
 │   └── preview-site/        # Playground: reads template-react live, runs strip + Vite per request
 ├── docs/
 │   ├── architecture.md      # Why feature-first, how boundaries work
-│   └── agent-protocol.md    # The .agent/ specification
+│   ├── agent-protocol.md    # The .agent/ specification
+│   ├── platform-targets.md  # web / desktop / mobile targets
+│   ├── quality-system.md    # structure guards, lint, CI gates
+│   └── proposed-rules.md    # PR-NNN prohibition catalog
+├── scripts/                 # repo-level checks (verify, audit-design, lockfile, preview cache)
+├── AGENTS.md                # Instructions for AI agents working on this repo
 ├── package.json             # Workspace root
 └── pnpm-workspace.yaml
 ```
@@ -137,7 +147,7 @@ pnpm --filter @eikon/react build              # template prod build
 pnpm --filter create-eikon-react build        # build CLI bundle + sync template payload
 pnpm --filter @eikon/preview dev              # run the playground (reads template-react live)
 pnpm --filter @eikon/preview test             # strip-drift + simulator tests
-pnpm cli                                      # build CLI then run from source
+pnpm cli                                      # build the CLI, then run the built dist/index.js
 ```
 
 ### End-to-end validation

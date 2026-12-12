@@ -51,7 +51,10 @@ function StackedRootLayout() {
           <Link to="/" className="text-sm font-semibold tracking-tight">
             Eikon App
           </Link>
-          <nav className="flex items-center justify-self-center gap-1">
+          <nav
+            aria-label={t('nav.primary', { defaultValue: 'Primary navigation' })}
+            className="flex items-center justify-self-center gap-1"
+          >
             {navLinks.map((link) => (
               <NavLink
                 key={link.to}
@@ -89,7 +92,7 @@ function StackedRootLayout() {
         </Suspense>
       </main>
       <footer className="border-t-[length:var(--surface-border-width)] border-[var(--color-border)] py-4 text-center text-xs text-[var(--color-muted-foreground)]">
-        Built with Eikon
+        {t('footer.builtWith', { defaultValue: 'Built with Eikon' })}
       </footer>
     </div>
   );

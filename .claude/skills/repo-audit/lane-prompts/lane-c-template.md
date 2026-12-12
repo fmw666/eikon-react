@@ -8,12 +8,12 @@ Look at:
 - `src/main.tsx`, `src/App.tsx`, `src/styles/index.css`
 - `.agent/rules/*` (AI agent rules — the README brags these are a key value prop)
 - `.agent/skills/*` if present
-- `package.json`, `tsconfig.json`, `vite.config.ts`, `tailwind.config.ts`, `eslint.config.js`
+- `package.json`, `tsconfig{,.app,.node}.json`, `vite.config.ts`, `eslint.config.js` (Tailwind v4 is CSS-first — no `tailwind.config.*`)
 - `index.html` (variant injection target)
 - `@eikon:variant(...)begin/end` markers throughout — used by strip-features in CLI
 
 **(B) Cross-cutting / monorepo:**
-- Root `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`
+- Root `package.json`, `pnpm-workspace.yaml`, `scripts/*.mjs` (there is no root tsconfig)
 - `.github/workflows/*` (CI — what runs, what doesn't)
 - `.claude/skills/*` (project skills)
 - Repo-root `Dockerfile`, `fly.toml`
