@@ -24,11 +24,35 @@ const FINGERPRINT_SKIP = TEMPLATE_COPY_SKIP;
 let cached: string | null = null;
 let pending: Promise<string> | null = null;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+/**
+ * Bumped by every invalidation. A computation only publishes its result
+ * into `cached` if no invalidation happened while it was walking the
+ * tree — otherwise an edit landing mid-walk would pin a rev computed
+ * from the pre-edit contents until the NEXT edit.
+ */
+let generation = 0;
 
 const INVALIDATE_DEBOUNCE_MS = 80;
 
+/** Swappable in tests so the invalidation race can be driven deterministically. */
+let compute: (dir: string) => Promise<string> = (dir) => computeRev(dir);
+
+/**
+ * Test-only seam: replace the tree walk with a controllable stub (pass
+ * `null` to restore the real walk).
+ *
+ * @internal — do NOT import from production code paths.
+ */
+export const __fingerprintTestHooks = {
+  setCompute(fn: ((dir: string) => Promise<string>) | null): void {
+    compute = fn ?? ((dir) => computeRev(dir));
+  },
+};
+
 export function invalidateTemplateRev(): void {
+  generation += 1;
   cached = null;
+  pending = null;
 }
 
 /**
@@ -49,24 +73,20 @@ export function scheduleInvalidateTemplateRev(onFlush?: () => void): void {
   }, INVALIDATE_DEBOUNCE_MS);
 }
 
-/** Sync getter — returns null if the rev hasn't been computed yet. */
-export function peekTemplateRev(): string | null {
-  return cached;
-}
-
 export async function getTemplateRev(templateDir: string): Promise<string> {
   if (cached) return cached;
   if (pending) return pending;
-  pending = (async () => {
-    try {
-      const rev = await computeRev(templateDir);
-      cached = rev;
+  const gen = generation;
+  const p = compute(templateDir)
+    .then((rev) => {
+      if (gen === generation) cached = rev;
       return rev;
-    } finally {
-      pending = null;
-    }
-  })();
-  return pending;
+    })
+    .finally(() => {
+      if (pending === p) pending = null;
+    });
+  pending = p;
+  return p;
 }
 
 async function computeRev(dir: string): Promise<string> {
