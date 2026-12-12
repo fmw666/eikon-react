@@ -76,7 +76,10 @@ function TopbarSidebarRootLayout() {
             'bg-[var(--color-sidebar)]/50 text-[var(--color-sidebar-foreground)]'
           )}
         >
-          <nav className="flex flex-1 flex-col gap-1 p-2">
+          <nav
+            aria-label={t('nav.primary', { defaultValue: 'Primary navigation' })}
+            className="flex flex-1 flex-col gap-1 p-2"
+          >
             {navLinks.map((link) => (
               <NavLink
                 key={link.to}

@@ -57,7 +57,7 @@ function CenteredRootLayout() {
           </Link>
 
           <nav
-            aria-label="Primary"
+            aria-label={t('nav.primary', { defaultValue: 'Primary navigation' })}
             className="hidden min-w-0 flex-1 items-center justify-center gap-1 text-xs text-[var(--color-muted-foreground)] sm:flex"
           >
             {navLinks.map((link) => (
@@ -78,7 +78,7 @@ function CenteredRootLayout() {
         </div>
 
         <nav
-          aria-label="Primary"
+          aria-label={t('nav.primary', { defaultValue: 'Primary navigation' })}
           className="flex overflow-x-auto border-t-[length:var(--surface-border-width)] border-[var(--color-border)] px-3 text-xs text-[var(--color-muted-foreground)] sm:hidden"
         >
           {navLinks.map((link) => (
