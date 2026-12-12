@@ -45,6 +45,7 @@ import path from 'node:path';
 
 import { readSnapshotDeps } from '../../create-eikon-react/src/apply-ui-snapshot';
 import { rewriteHtmlOpenTag } from '../../create-eikon-react/src/inject-html-variants';
+import { TEMPLATE_COPY_SKIP } from '../../create-eikon-react/src/skip-list';
 
 import { TEMPLATE_REACT_DIR, UI_SNAPSHOTS_ROOT } from './builder';
 import { type BuildInputs } from './hash';
@@ -162,6 +163,13 @@ export async function simulateStripFileContent(
     if ('text' in resolved) return resolved.text;
   }
 
+  // The tree walk never descends into skip-listed entries (node_modules,
+  // dist, .preview-cache, …), so neither may a direct content read —
+  // otherwise /api/file-content served arbitrary files under
+  // template-react/ that the CLI never ships.
+  if (relPath.split('/').some((seg) => TEMPLATE_COPY_SKIP.has(seg))) {
+    return null;
+  }
   if (!passesDirectoryRules(relPath, flags, variants)) return null;
   if (!passesPlatformRootFiles(relPath, variants)) return null;
 

@@ -10,7 +10,7 @@
 import { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 
-import { logError } from './log';
+import { logError, logEvent } from './log';
 import { incr } from './metrics';
 
 export const MAX_BODY_BYTES = 64 * 1024;
@@ -86,10 +86,18 @@ export function sendServerError(
   // trail for a single failed request. The id is set by `prod.ts`
   // before dispatch; default to `-` for tests / unattached calls.
   const reqId = res.getHeader('x-request-id');
-  logError('http_error', e, {
-    request_id: typeof reqId === 'string' ? reqId : '-',
-    status,
-  });
+  const requestId = typeof reqId === 'string' ? reqId : '-';
+  if (status >= 500) {
+    logError('http_error', e, { request_id: requestId, status });
+  } else {
+    // Client errors are expected traffic (bad params, oversized bodies):
+    // one line, no stack, so they don't drown real failures in fly logs.
+    logEvent('http_client_error', {
+      request_id: requestId,
+      status,
+      error_message: e instanceof Error ? e.message : String(e),
+    });
+  }
   if (status >= 500) incr('http_5xx');
   else if (status >= 400) incr('http_4xx');
   res.statusCode = status;

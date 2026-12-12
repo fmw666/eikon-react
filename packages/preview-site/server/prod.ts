@@ -148,6 +148,13 @@ async function dispatch(
   if (pathname === '/api/files-tree') return handleFilesTree(req, res);
   if (pathname === '/api/file-content') return handleFileContent(req, res);
   // `/api/clear-cache` is intentionally dev-only (see handlers.ts).
+  // Any other /api/* path is a real 404, not the SPA's index.html.
+  if (pathname.startsWith('/api/')) {
+    res.statusCode = 404;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.end('Not found');
+    return;
+  }
 
   // -- Operator endpoints ----------------------------------------------
   if (pathname === '/metrics') return handleMetrics(req, res);
@@ -196,9 +203,11 @@ const server = createServer((req, res) => {
   // emitted from any handler can be correlated by an operator running
   // `fly logs | grep <reqId>`. Honours an inbound id if Fly's edge
   // attached one (forward compatibility), otherwise mints a UUID.
+  // The inbound value is client-controlled and echoed into a response
+  // header + every log line, so only a short token-shaped id is trusted.
   const incoming = req.headers['x-request-id'];
   const requestId =
-    typeof incoming === 'string' && incoming.length > 0
+    typeof incoming === 'string' && /^[\w.-]{1,128}$/.test(incoming)
       ? incoming
       : randomUUID();
   res.setHeader('x-request-id', requestId);

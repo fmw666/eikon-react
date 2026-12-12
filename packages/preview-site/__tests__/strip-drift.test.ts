@@ -230,3 +230,32 @@ describe('pm content parity (Phase H)', () => {
     });
   }
 });
+
+/**
+ * `/api/file-content` must not serve anything the tree walk skips — the
+ * simulator's direct content read used to return files from
+ * `node_modules/`, `.preview-cache/` etc. under template-react/.
+ */
+describe('simulateStripFileContent never reads skip-listed paths', () => {
+  const inputs: BuildInputs = {
+    platform: 'web',
+    supabase: false,
+    ui: 'custom',
+    layout: 'stacked',
+    ...FIXED_RUNTIME_AXES,
+  };
+  for (const rel of [
+    'node_modules/react/package.json',
+    'src/node_modules/x.ts',
+    'dist/index.html',
+    '.preview-cache/abc/package.json',
+  ]) {
+    it(`returns null for ${rel}`, async () => {
+      expect(await simulateStripFileContent(rel, inputs)).toBeNull();
+    });
+  }
+
+  it('still serves a regular template file', async () => {
+    expect(await simulateStripFileContent('package.json', inputs)).not.toBeNull();
+  });
+});
