@@ -108,15 +108,20 @@ export type { <Thing>, Create<Thing>Input, Update<Thing>Input };
 import type { <Thing>, Create<Thing>Input, Update<Thing>Input } from '../../types';
 
 interface I<Feature>Service {
-  getAll(): Promise<<Thing>[]>;
-  getById(id: string): Promise<<Thing> | null>;
-  add(input: Create<Thing>Input): Promise<<Thing>>;
-  update(id: string, patch: Update<Thing>Input): Promise<<Thing>>;
-  delete(id: string): Promise<void>;
+  get<Things>(): Promise<<Thing>[]>;
+  get<Thing>ById(id: string): Promise<<Thing> | null>;
+  add<Thing>(input: Create<Thing>Input): Promise<<Thing>>;
+  update<Thing>(id: string, patch: Update<Thing>Input): Promise<<Thing>>;
+  delete<Thing>(id: string): Promise<void>;
 }
 
 export type { I<Feature>Service };
 ```
+
+Method names carry the entity (`getTasks`, `addTask`, … in
+[ITasksService.ts](../../../src/features/tasks/services/interfaces/ITasksService.ts));
+the store operations and the `use<Thing>Actions()` bundle reuse the same
+names, so a call site reads the same at every layer.
 
 ### 3. Write the Mock implementation
 
@@ -165,7 +170,9 @@ The `@eikon:feature(supabase) file` marker MUST be the first line of the file (l
 
 ```ts
 // --- Absolute Imports ---
+// @eikon:feature(supabase) begin
 import { serviceConfig } from '@/shared/services';
+// @eikon:feature(supabase) end
 
 // --- Relative Imports ---
 import type { I<Feature>Service } from '../interfaces/I<Feature>Service';
@@ -201,7 +208,7 @@ export const <feature>ServiceFactory = new <Feature>ServiceFactory();
 export { <Feature>ServiceFactory };
 ```
 
-The `@eikon:feature(supabase)` markers around the supabase import AND the `!useMock` branch are mandatory — when stripped, the factory unconditionally returns the Mock impl with no dangling references.
+The `@eikon:feature(supabase)` markers around the `serviceConfig` import, the supabase impl import AND the `!useMock` branch are mandatory — when stripped, the factory unconditionally returns the Mock impl with no dangling references (an unmarked `serviceConfig` import would be left unused and fail `lint --max-warnings 0`).
 
 ### 6. Write the facade
 
@@ -221,7 +228,7 @@ export const <feature>Service = <feature>ServiceFactory.get<Feature>Service();
 
 ### 7. Write the store
 
-`store/<feature>Store.ts` — see [add-zustand-store/SKILL.md](../add-zustand-store/SKILL.md) (vanilla flavour) for the full template. State should include `items`, `isLoading`, `isInitialized`, `error`, plus the operations: `initialize`, `reload`, `add`, `update`, `delete`, `getById`, `reset`.
+`store/<feature>Store.ts` — see [add-zustand-store/SKILL.md](../add-zustand-store/SKILL.md) (vanilla flavour) for the full template. Mirror [tasksStore.ts](../../../src/features/tasks/store/tasksStore.ts): state `<things>`, `isLoading`, `isInitialized`, `error`; low-level setters `set<Things>` / `setLoading` / `setInitialized` / `setError`; operations `initialize`, `reload`, `add<Thing>`, `update<Thing>`, `delete<Thing>`, `get<Thing>ById`, `reset`.
 
 The store calls `<feature>Service.*` directly — never the factory, never an impl.
 
@@ -345,9 +352,9 @@ Every new file you created needs the `/** @file ... @description ... */` header 
 ### 15. Verify
 
 ```bash
-pnpm --filter @eikon/react lint
-pnpm --filter @eikon/react typecheck
-pnpm --filter @eikon/react test
+pnpm lint
+pnpm typecheck
+pnpm test
 ```
 
 All three must pass with zero warnings.

@@ -16,6 +16,9 @@
  *      they must go through the area's barrel.
  *   5. `src/styles/**` MUST NOT be imported by anything other than
  *      `src/main.tsx` (and even then only as a side-effect import).
+ *   6. A data-layer feature's `components/**` and `pages/**` MUST NOT
+ *      import the feature's own `store/` — they read through
+ *      `selectors/` and the service facade (PR-012).
  */
 
 // =================================================================================================
@@ -192,6 +195,26 @@ describe('structure: import boundaries', () => {
         failures.push(
           `${rel(f)} imports '${src}' → '${resolved}'. Only src/main.tsx may import from src/styles/ (side-effect import).`
         );
+      }
+    }
+    expect(failures, failures.join('\n')).toEqual([]);
+  });
+
+  it('Rule 6 — feature components/pages must not import their own store/ directly', () => {
+    const failures: string[] = [];
+    for (const f of files) {
+      const fromRel = path.relative(SRC_ROOT, f).split(path.sep).join('/');
+      const m = /^features\/([^/]+)\/(components|pages)\//.exec(fromRel);
+      if (!m) continue;
+      const feature = m[1];
+      for (const src of parseImportSources(readText(f))) {
+        const resolved = resolveImport(f, src);
+        if (!resolved) continue;
+        if (resolved.startsWith(`features/${feature}/store/`)) {
+          failures.push(
+            `${rel(f)} imports '${src}' → '${resolved}'. Components and pages read state through selectors/ (and the service facade), never the store directly.`
+          );
+        }
       }
     }
     expect(failures, failures.join('\n')).toEqual([]);

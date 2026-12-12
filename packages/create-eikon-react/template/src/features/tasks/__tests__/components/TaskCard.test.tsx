@@ -50,6 +50,23 @@ describe('<TaskCard />', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it('activates from the keyboard via the title button', async () => {
+    const onClick = vi.fn();
+    const user = userEvent.setup();
+    render(<TaskCard task={TASK} onClick={onClick} />);
+    const link = screen.getByRole('button', { name: 'Sample task' });
+    link.focus();
+    await user.keyboard('{Enter}');
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('never nests the delete button inside another interactive element', () => {
+    render(<TaskCard task={TASK} onClick={vi.fn()} onDelete={vi.fn()} />);
+    const del = screen.getByRole('button', { name: /delete task/i });
+    expect(del.parentElement?.closest('button, [role="button"]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sample task' })).not.toContainElement(del);
+  });
+
   it('does not render the delete button when onDelete is omitted', () => {
     render(<TaskCard task={TASK} />);
     expect(

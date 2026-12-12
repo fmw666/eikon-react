@@ -122,17 +122,16 @@ Use when the user asks to "add a page" or "create a new route" that belongs to a
 6. **Add a smoke test** under `src/features/<feature>/__tests__/pages/<PageName>.test.tsx`:
 
    ```tsx
-   import { render, screen } from '@testing-library/react';
-   import { MemoryRouter } from 'react-router-dom';
+   import { screen } from '@testing-library/react';
+   import { renderWithRouter } from '@test/test-utils';
    import { <PageName> } from '../../pages/<PageName>';
 
    describe('<<PageName> />', () => {
      it('renders the heading', () => {
-       render(
-         <MemoryRouter>
-           <<PageName> />
-         </MemoryRouter>
-       );
+       // renderWithRouter wraps the page in a MemoryRouter
+       // (`__tests__/test-utils.tsx`); pass `{ routerEntries: ['/x'] }`
+       // when the page reads route params.
+       renderWithRouter(<<PageName> />);
        expect(
          screen.getByRole('heading', { level: 1 })
        ).toBeInTheDocument();

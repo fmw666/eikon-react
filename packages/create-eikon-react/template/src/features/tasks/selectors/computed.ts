@@ -7,6 +7,11 @@
  * touches the underlying field. For expensive derivations (id lookups,
  * group-by, etc.) put the hook in `memoized.ts` and gate the result
  * with `useMemo`.
+ *
+ * A selector that builds a new array/object on every call MUST be wrapped
+ * in `useShallow`: zustand v5 feeds selectors straight into
+ * `useSyncExternalStore`, so an unstable snapshot re-renders forever
+ * ("getSnapshot should be cached" / "Maximum update depth exceeded").
  */
 
 // =================================================================================================
@@ -15,6 +20,7 @@
 
 // --- Third-party Libraries ---
 import { useStore } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 
 // --- Relative Imports ---
 import { tasksStore } from '../store/tasksStore';
@@ -26,19 +32,25 @@ import type { Task, TaskStatus } from '../types';
 // =================================================================================================
 
 function useTasksByStatus(status: TaskStatus): Task[] {
-  return useStore(tasksStore, (s) => s.tasks.filter((t) => t.status === status));
+  return useStore(
+    tasksStore,
+    useShallow((s) => s.tasks.filter((t) => t.status === status))
+  );
 }
 
 function useTaskCountByStatus(): Record<TaskStatus, number> {
-  return useStore(tasksStore, (s) => {
-    const counts: Record<TaskStatus, number> = {
-      pending: 0,
-      in_progress: 0,
-      completed: 0,
-    };
-    for (const t of s.tasks) counts[t.status] += 1;
-    return counts;
-  });
+  return useStore(
+    tasksStore,
+    useShallow((s) => {
+      const counts: Record<TaskStatus, number> = {
+        pending: 0,
+        in_progress: 0,
+        completed: 0,
+      };
+      for (const t of s.tasks) counts[t.status] += 1;
+      return counts;
+    })
+  );
 }
 
 function useTaskTotal(): number {

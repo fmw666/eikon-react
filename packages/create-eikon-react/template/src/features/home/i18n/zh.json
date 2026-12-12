@@ -5,5 +5,19 @@
   "ctaExamples": "浏览组件展柜",
   "examplesBadge": "开发预览",
   "examplesTitle": "组件展柜",
-  "examplesDescription": "打开非生产示例区域，查看 UI 基元、交互模式与性能演示。"
+  "examplesDescription": "打开非生产示例区域，查看 UI 基元、交互模式与性能演示。",
+  "cards": {
+    "featureFirst": {
+      "title": "按功能组织",
+      "description": "每个功能自带组件、hooks、store、services 与测试。"
+    },
+    "agentProtocol": {
+      "title": ".agent 协议",
+      "description": "任何 AI Coding Agent 都能读取的可移植规则与技能。"
+    },
+    "tooling": {
+      "title": "现代工具链",
+      "description": "Vite 6 + Vitest + ESLint 9 flat + Tailwind v4 CSS-first。"
+    }
+  }
 }

@@ -31,6 +31,9 @@
 // --- Core Libraries ---
 import * as React from 'react';
 
+// --- Core-related Libraries ---
+import { useTranslation } from 'react-i18next';
+
 // --- Third-party Libraries ---
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
@@ -226,6 +229,7 @@ function SheetContent({
   ...props
 }: SheetContentProps) {
   const { open } = useSheetContext();
+  const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
   const overlayAnim = reduceMotion ? STATIC_MOTION : overlayMotion;
   const panelAnim = reduceMotion ? STATIC_MOTION : panelMotion(side);
@@ -245,7 +249,7 @@ function SheetContent({
               {children}
               <DialogPrimitive.Close
                 className="absolute right-3 top-3.5 inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--color-muted-foreground)] opacity-70 transition-[opacity,background-color,color] hover:bg-[var(--color-accent)] hover:text-[var(--color-accent-foreground)] hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
-                aria-label="Close"
+                aria-label={t('actions.close', { defaultValue: 'Close' })}
               >
                 <X className="h-4 w-4" />
               </DialogPrimitive.Close>

@@ -21,6 +21,10 @@
  * `.agent/rules/80-quality-system.md` for the agent-facing summary.
  */
 
+import { existsSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import js from '@eslint/js';
 import importPlugin from 'eslint-plugin-import';
 import reactPlugin from 'eslint-plugin-react';
@@ -90,6 +94,63 @@ const FILENAME_CASE_RULES = [
   { glob: 'src/shared/services/**/*.ts', case: 'camelCase' },
   { glob: 'src/shared/supabase/**/*.ts', case: 'camelCase' },
   { glob: 'src/shared/i18n/**/*.ts', case: 'camelCase' },
+];
+
+// =================================================================================================
+// Feature import boundaries
+// =================================================================================================
+//
+// `import/no-restricted-paths` zones are generated per feature from the
+// directories under src/features/. A single glob zone cannot express
+// "feature A may import itself, but only the barrel of feature B"
+// (`except` has no capture groups, and a `!(index.ts)` glob segment only
+// matches a feature's top-level files), so each feature gets its own zone:
+// everything under src/features/ is restricted EXCEPT the feature itself
+// and every other feature's public `index.ts` / `routes.tsx`. Reading the
+// directory at config-load time keeps the zones correct after the CLI
+// strips a feature. `__tests__/structure/boundary-imports.test.ts`
+// re-asserts the same contract at the test layer.
+
+const FEATURES_DIR = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  'src',
+  'features'
+);
+const FEATURES = existsSync(FEATURES_DIR)
+  ? readdirSync(FEATURES_DIR, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+  : [];
+const featurePublicEntries = (name) => [
+  `./${name}/index.ts`,
+  `./${name}/routes.tsx`,
+];
+
+const FEATURE_BOUNDARY_ZONES = [
+  ...FEATURES.map((name) => ({
+    target: `./src/features/${name}`,
+    from: './src/features',
+    except: [
+      `./${name}`,
+      ...FEATURES.filter((other) => other !== name).flatMap(
+        featurePublicEntries
+      ),
+    ],
+    message:
+      'Cross-feature imports must go through the feature index.ts barrel (or routes.tsx).',
+  })),
+  {
+    target: './src/shared',
+    from: './src/features',
+    message: 'shared/ must not depend on features/.',
+  },
+  {
+    target: './src/app',
+    from: './src/features',
+    except: FEATURES.flatMap(featurePublicEntries),
+    message:
+      'app/ may only import a feature via its public index.ts/routes.tsx.',
+  },
 ];
 
 // =================================================================================================
@@ -231,28 +292,7 @@ export default tseslint.config(
       ],
       'import/no-restricted-paths': [
         'error',
-        {
-          zones: [
-            {
-              target: './src/features/*/!(index.ts|routes.tsx)',
-              from: './src/features/*/!(index.ts|routes.tsx)',
-              except: ['./src/features/$1/**'],
-              message:
-                'Cross-feature imports must go through the feature index.ts barrel.',
-            },
-            {
-              target: './src/shared',
-              from: './src/features',
-              message: 'shared/ must not depend on features/.',
-            },
-            {
-              target: './src/app',
-              from: './src/features/*/!(index.ts|routes.tsx)',
-              message:
-                'app/ may only import a feature via its public index.ts/routes.tsx.',
-            },
-          ],
-        },
+        { zones: FEATURE_BOUNDARY_ZONES },
       ],
     },
   },
