@@ -15,7 +15,7 @@ import {
 import { scheduleEviction } from './builder-eviction';
 import { runBuildGated } from './builder-run';
 import { BUILD_CONCURRENCY } from './builder-config';
-import { BUILD_TIMEOUT_MS } from './vite-runner';
+import { BUILD_TIMEOUT_MS, BuildTimeoutError } from './vite-runner';
 
 // Re-exported verbatim so `builder.ts`'s public import path is unchanged.
 // The implementations live in cohesive internal sibling modules.
@@ -95,9 +95,8 @@ export async function ensureBuild(inputs: BuildInputs): Promise<BuildState> {
         capErrors();
         const duration_ms = Date.now() - startedAt;
         // Distinguish a timeout-kill from a genuine failure for at-a-glance
-        // grep-ability. The `kill` signal is included by `runViteBuildSpawn`'s
-        // rejection message; a tighter contract would be a typed error.
-        const isTimeout = msg.includes('timed out') || msg.includes('killed');
+        // grep-ability.
+        const isTimeout = e instanceof BuildTimeoutError;
         incr(isTimeout ? 'build_timeout' : 'build_failed');
         logEvent('build_failed', {
           hash,
