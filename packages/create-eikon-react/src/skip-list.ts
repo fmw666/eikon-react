@@ -32,6 +32,7 @@
  *   - `packages/create-eikon-react/src/copy-template.ts`          (CLI → user)
  *   - `packages/create-eikon-react/scripts/sync-template.mjs`     (dev → publish)
  *   - `packages/create-eikon-react/scripts/e2e-verify.mjs`        (leak check)
+ *   - `packages/create-eikon-react/scripts/smoke.mjs`             (leak check)
  *   - `packages/preview-site/server/builder-paths.ts`             (preview copy)
  *   - `packages/preview-site/server/fingerprint.ts`               (preview hash)
  *   - `packages/preview-site/server/simulate-strip-walk.ts`       (file panel)

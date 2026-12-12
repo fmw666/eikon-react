@@ -1,6 +1,6 @@
 // Raw-Node MIRROR of `TEMPLATE_COPY_SKIP` (src/skip-list.ts).
 //
-// The `.mjs` tooling (sync-template.mjs, the e2e verifier) runs from raw
+// The `.mjs` tooling (sync-template.mjs, the e2e / smoke leak checks) runs from raw
 // `node` BEFORE tsup compiles the CLI, so it cannot import the TS
 // source-of-truth. This module is the one place that duplicates the
 // literal for that tooling; `src/__tests__/skip-list-parity.test.ts`
