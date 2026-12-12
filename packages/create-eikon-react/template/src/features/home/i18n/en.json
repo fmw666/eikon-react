@@ -5,5 +5,19 @@
   "ctaExamples": "Browse component showcase",
   "examplesBadge": "Development preview",
   "examplesTitle": "Component showcase",
-  "examplesDescription": "Open the non-production examples area to inspect UI primitives, interaction patterns, and performance demos."
+  "examplesDescription": "Open the non-production examples area to inspect UI primitives, interaction patterns, and performance demos.",
+  "cards": {
+    "featureFirst": {
+      "title": "Feature-first",
+      "description": "Each feature owns its components, hooks, store, services and tests."
+    },
+    "agentProtocol": {
+      "title": ".agent protocol",
+      "description": "Portable rules and skills any AI coding agent can read."
+    },
+    "tooling": {
+      "title": "Modern tooling",
+      "description": "Vite 6 + Vitest + ESLint 9 flat + Tailwind v4 CSS-first."
+    }
+  }
 }

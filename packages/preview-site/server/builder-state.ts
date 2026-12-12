@@ -69,13 +69,14 @@ export const SERVED_TTL_MS = 2 * 60_000;
  */
 export const ERROR_TTL_MS = 5 * 60_000;
 
+/** True while a build for `hash` is queued or running in this process. */
+export function isBuilding(hash: string): boolean {
+  return inflight.has(hash);
+}
+
 export function getError(hash: string): string | undefined {
   const entry = errors.get(hash);
   return entry?.message;
-}
-
-export function clearError(hash: string): void {
-  errors.delete(hash);
 }
 
 /**
@@ -88,7 +89,11 @@ export function clearAllErrors(): void {
   errors.clear();
 }
 
-/** Test-only escape hatch; never call from production code paths. */
+/**
+ * Wipe the whole on-disk cache and all build state. Dev-only (mounted as
+ * `POST /api/clear-cache` by the Vite plugin, never by `prod.ts`): it
+ * does not stop builds already running.
+ */
 export async function clearAllCache(): Promise<void> {
   await rm(CACHE_ROOT, RM_OPTS);
   errors.clear();

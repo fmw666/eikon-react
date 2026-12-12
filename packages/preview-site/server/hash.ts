@@ -3,10 +3,10 @@ import { createHash } from 'node:crypto';
 /**
  * Full playground parameter snapshot.
  *
- * The preview iframe is built as a max-capability runtime shell, so none
- * of these values affect the built dist hash directly. They still travel
- * through the API because runtime postMessage updates and the file/code
- * simulator share this shape.
+ * The preview iframe is built as a max-capability runtime shell, so only
+ * `ui` affects the built bundle (and the hash). The rest still travel
+ * through the API because the file/code simulator consumes the full
+ * tuple.
  */
 export interface BuildInputs {
   platform: string;
@@ -33,12 +33,25 @@ export interface BuildInputs {
  *       value lays down a different `src/shared/ui/*` snapshot, so the
  *       three values must produce distinct cache entries / built bundles.
  *       The other axes stay runtime-only.
+ *   6 - `templateRev` also covers the `--ui` snapshots and the strip
+ *       engine source (previously editing either served a stale bundle).
+ *
+ * Still bump this for changes to the build pipeline itself
+ * (`builder-run.ts` options, Vite config) — those are not fingerprinted.
  */
-const CACHE_SCHEMA_VERSION = 5;
+const CACHE_SCHEMA_VERSION = 6;
+
+/** Length of the hex digest `hashBuildInputs` emits. */
+export const BUILD_HASH_LENGTH = 12;
+
+/** True when `s` has the exact shape of a `hashBuildInputs` output. */
+export function isBuildHash(s: string): boolean {
+  return /^[0-9a-f]{12}$/.test(s);
+}
 
 /**
- * Deterministic short hash of the build-relevant inputs plus a template
- * revision derived from template-react's file contents.
+ * Deterministic short hash of the build-relevant inputs plus the source
+ * revision from `fingerprint.ts` (template + ui snapshots + engine).
  *
  * The preview bundle is mostly param-agnostic: design / layout /
  * toastPosition / platform / supabase / pm are runtime axes the iframe
@@ -58,5 +71,5 @@ export function hashBuildInputs(
   return createHash('sha256')
     .update(JSON.stringify(ordered))
     .digest('hex')
-    .slice(0, 12);
+    .slice(0, BUILD_HASH_LENGTH);
 }

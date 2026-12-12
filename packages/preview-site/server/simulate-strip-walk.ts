@@ -72,7 +72,7 @@ export async function walkTemplateTree(
       }
       if (!entry.isFile()) continue;
       const isReplaceable = isReplaceableUiFile(childRel);
-      if (!(await passesFileLevelMarkers(childAbs, flags, variants, disabled))) {
+      if (!(await passesFileLevelMarkers(childAbs, variants, disabled))) {
         continue;
       }
       // Record `survivors` so the snapshot pass can mirror the CLI's

@@ -4,15 +4,17 @@
 // time).
 //
 // IMPORTANT: This script runs from raw `node` BEFORE tsup compiles the CLI, so
-// it cannot import the TS source-of-truth at packages/create-eikon-react/src/
-// skip-list.ts. The literal below MUST stay in lock-step with
-// `TEMPLATE_COPY_SKIP` over there. `src/__tests__/skip-list-parity.test.ts`
-// asserts the two are equal — when adding/removing an entry, update BOTH.
+// it cannot import the TS source-of-truth at src/skip-list.ts. It uses the
+// raw-Node mirror in ./template-copy-skip.mjs instead, which
+// `src/__tests__/skip-list-parity.test.ts` keeps equal to
+// `TEMPLATE_COPY_SKIP` — when adding/removing an entry, update BOTH.
 
 import { cp, mkdir, rename, rm, stat } from 'node:fs/promises';
 import { watch as fsWatch } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { TEMPLATE_COPY_SKIP_MIRROR as EXCLUDE } from './template-copy-skip.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,22 +24,6 @@ const DEST = path.resolve(__dirname, '..', 'template');
 
 const argv = process.argv.slice(2);
 const WATCH = argv.includes('--watch');
-
-// MIRROR of TEMPLATE_COPY_SKIP — see header comment for the constraint.
-// The parity test reads this file via `fs.readFile` and extracts the literal
-// names with a regex; we deliberately keep the list as a single-line-per-entry
-// array of string literals so that regex stays trivial.
-const EXCLUDE = new Set([
-  'node_modules',
-  'dist',
-  'coverage',
-  '.vite',
-  '.turbo',
-  '.tsbuildinfo',
-  '.preview-cache',
-  '.git',
-  'template-snapshots',
-]);
 
 async function syncOnce() {
   try {

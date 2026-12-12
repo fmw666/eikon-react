@@ -28,10 +28,17 @@
 // `src/styles/index.css`), turning the next `}` into part of the marker
 // match. JSX-style `{/* … */}` keeps `*/}` adjacent, so requiring
 // adjacency is also semantically correct — never reintroduce `\\s*` here.
-export const BLOCK_RE =
-  /[ \t]*(?:\/\/|\/\*|\{\/\*|#|<!--)\s*@eikon:feature\(([^)]+)\)\s*begin\s*(?:\*\/\}?|-->)?[ \t]*\r?\n?/g;
+//
+// Same rule for the whitespace right after `begin` / `end`: it is `[ \t]*`,
+// never `\s*`. With `\s*` the end marker's match ran across its own newline
+// and swallowed the NEXT line's indentation (plus any blank lines), so the
+// first line after every stripped block came out dedented. A marker must
+// therefore open and close on a single line.
+//
+// (The begin halves are built per feature / axis in `regexForFeature` /
+// `regexForVariantAxis` below; they follow the same two rules.)
 const BLOCK_END_RE_SRC =
-  '[ \\t]*(?:\\/\\/|\\/\\*|\\{\\/\\*|#|<!--)\\s*@eikon:feature\\(NAME\\)\\s*end\\s*(?:\\*\\/\\}?|-->)?[ \\t]*\\r?\\n?';
+  '[ \\t]*(?:\\/\\/|\\/\\*|\\{\\/\\*|#|<!--)\\s*@eikon:feature\\(NAME\\)\\s*end[ \\t]*(?:\\*\\/\\}?|-->)?[ \\t]*\\r?\\n?';
 // File-level markers are only honoured on the FIRST LINE of the file. This is
 // the convention used by every real consumer in the template (see
 // `src/shared/supabase/client.ts:1`, …) and the
@@ -74,12 +81,12 @@ function regexForFeature(feature: string): RegExp {
   let re = featureRegexCache.get(feature);
   if (re) return re;
   const escaped = feature.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  // See header comment on BLOCK_RE — `\\*\\/\\}?` (no whitespace) is
+  // See the header comment above BLOCK_END_RE_SRC — `\\*\\/\\}?` (no whitespace) is
   // load-bearing; do not reintroduce `\\s*` between `*/` and `\\}?`.
   const beginPart =
     '[ \\t]*(?:\\/\\/|\\/\\*|\\{\\/\\*|#|<!--)\\s*@eikon:feature\\(' +
     escaped +
-    '\\)\\s*begin\\s*(?:\\*\\/\\}?|-->)?[ \\t]*\\r?\\n?';
+    '\\)\\s*begin[ \\t]*(?:\\*\\/\\}?|-->)?[ \\t]*\\r?\\n?';
   const endPart = BLOCK_END_RE_SRC.replace('NAME', escaped);
   re = new RegExp(beginPart + '[\\s\\S]*?' + endPart, 'g');
   featureRegexCache.set(feature, re);
@@ -103,7 +110,7 @@ function regexForVariantAxis(axis: string): RegExp {
   let re = variantRegexCache.get(axis);
   if (re) return re;
   const escAxis = axis.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  // See header comment on BLOCK_RE — `\\*\\/\\}?` (no whitespace) is
+  // See the header comment above BLOCK_END_RE_SRC — `\\*\\/\\}?` (no whitespace) is
   // load-bearing; do not reintroduce `\\s*` between `*/` and `\\}?`.
   // The CSS regression that motivated this: a `/* @eikon:variant(...)
   // end */` line inside `@theme { ... }` would, with `\\s*\\}?`,
@@ -112,11 +119,11 @@ function regexForVariantAxis(axis: string): RegExp {
   const beginPart =
     '[ \\t]*(?:\\/\\/|\\/\\*|\\{\\/\\*|#|<!--)\\s*@eikon:variant\\(' +
     escAxis +
-    '=([^)]+)\\)\\s*begin\\s*(?:\\*\\/\\}?|-->)?[ \\t]*\\r?\\n?';
+    '=([^)]+)\\)\\s*begin[ \\t]*(?:\\*\\/\\}?|-->)?[ \\t]*\\r?\\n?';
   const endPart =
     '[ \\t]*(?:\\/\\/|\\/\\*|\\{\\/\\*|#|<!--)\\s*@eikon:variant\\(' +
     escAxis +
-    '=\\1\\)\\s*end\\s*(?:\\*\\/\\}?|-->)?[ \\t]*\\r?\\n?';
+    '=\\1\\)\\s*end[ \\t]*(?:\\*\\/\\}?|-->)?[ \\t]*\\r?\\n?';
   re = new RegExp(beginPart + '[\\s\\S]*?' + endPart, 'g');
   variantRegexCache.set(axis, re);
   return re;

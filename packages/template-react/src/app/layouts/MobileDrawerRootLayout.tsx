@@ -135,7 +135,10 @@ function MobileDrawerRootLayout() {
                 >
                   {t('nav.sectionLabel', { defaultValue: 'Navigation' })}
                 </p>
-                <nav className="flex flex-col gap-1">
+                <nav
+                  aria-label={t('nav.primary', { defaultValue: 'Primary navigation' })}
+                  className="flex flex-col gap-1"
+                >
                   {navLinks.map((link) => {
                     const Icon = link.icon;
                     return (

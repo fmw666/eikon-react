@@ -63,26 +63,20 @@ function HomePage() {
       <div className="mt-12 grid w-full gap-4 sm:grid-cols-3">
         <Card className={cardHoverableClass}>
           <CardHeader>
-            <CardTitle>Feature-first</CardTitle>
-            <CardDescription>
-              Each feature owns its components, hooks, store, services and tests.
-            </CardDescription>
+            <CardTitle>{t('cards.featureFirst.title')}</CardTitle>
+            <CardDescription>{t('cards.featureFirst.description')}</CardDescription>
           </CardHeader>
         </Card>
         <Card className={cardHoverableClass}>
           <CardHeader>
-            <CardTitle>.agent protocol</CardTitle>
-            <CardDescription>
-              Portable rules and skills any AI coding agent can read.
-            </CardDescription>
+            <CardTitle>{t('cards.agentProtocol.title')}</CardTitle>
+            <CardDescription>{t('cards.agentProtocol.description')}</CardDescription>
           </CardHeader>
         </Card>
         <Card className={cardHoverableClass}>
           <CardHeader>
-            <CardTitle>Modern tooling</CardTitle>
-            <CardDescription>
-              Vite 6 + Vitest + ESLint 9 flat + Tailwind v4 CSS-first.
-            </CardDescription>
+            <CardTitle>{t('cards.tooling.title')}</CardTitle>
+            <CardDescription>{t('cards.tooling.description')}</CardDescription>
           </CardHeader>
         </Card>
       </div>

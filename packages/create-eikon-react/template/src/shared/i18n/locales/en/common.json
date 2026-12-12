@@ -12,7 +12,8 @@
   },
   "actions": {
     "toggleTheme": "Toggle theme",
-    "switchLanguage": "Switch language"
+    "switchLanguage": "Switch language",
+    "close": "Close"
   },
   "theme": {
     "light": "Light",
@@ -22,6 +23,9 @@
   "language": {
     "en": "English",
     "zh": "中文"
+  },
+  "footer": {
+    "builtWith": "Built with Eikon"
   },
   "notFound": {
     "code": "404",

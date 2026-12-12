@@ -39,7 +39,6 @@
     "filterCount": "{{visible}} / {{total}}",
     "noResults": "没有匹配的组件。",
     "clearFilter": "清除筛选",
-    "uiPrimitives": "UI 基元",
     "basics": "基础组件",
     "forms": "表单与数据",
     "feedbackGroup": "反馈与状态",
@@ -311,7 +310,6 @@
     "theme": {
       "title": "主题 Token",
       "description": "所有基元都通过 var(--color-*) CSS 自定义属性绘制。点击顶栏的主题切换即可看到所有 token 同步翻转。",
-      "currentMode": "当前模式",
       "preferred": "偏好",
       "resolved": "实际",
       "swatchesLabel": "Token 色板"

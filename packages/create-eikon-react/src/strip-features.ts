@@ -21,7 +21,6 @@ import {
   type VariantSelections,
 } from './variant-types';
 import {
-  BLOCK_RE,
   FILE_MARKER_RE,
   VARIANT_FILE_MARKER_RE,
   stripBlocksForFeature,
@@ -48,7 +47,7 @@ export type { StripOptions, VariantSelections };
  * drift test reads this interface from this file's source, and only this
  * module consumes it. Adding a field requires a matching
  * `PACKAGE_DEPS_BY_FEATURE` entry (if it strips deps) and a `resolveFeatures`
- * assignment in `index.ts` — both enforced by `feature-parity.test.ts`.
+ * assignment in `cli-prompts.ts` — both enforced by `feature-parity.test.ts`.
  */
 export interface FeatureFlags {
   supabase: boolean;
@@ -84,7 +83,7 @@ export async function stripFeatures(
   // `disabled`), but they're left in place as documentation and as a
   // ready hook should the strip ever need to come back.
 
-  await walkAndStrip(root, disabled, variants, options);
+  await walkAndStrip(root, root, disabled, variants, options);
   await pruneDependencies(root, disabled);
   // Platform-aware script pruning. Runs after the file-tree walk so the
   // shell directories' deletion above and the script pruning here move
@@ -105,12 +104,13 @@ export async function stripFeatures(
 
 /**
  * Cap on the per-directory leaf-file concurrency. The template is small
- * (~60 files), so a single high cap (32) keeps the queue empty without
- * risking too many open fds on machines with tight ulimits.
+ * (a few hundred files), so a single high cap (32) keeps the queue empty
+ * without risking too many open fds on machines with tight ulimits.
  */
 const FILE_CONCURRENCY = 32;
 
 async function walkAndStrip(
+  root: string,
   dir: string,
   disabled: ReadonlySet<string>,
   variants: VariantSelections,
@@ -128,8 +128,12 @@ async function walkAndStrip(
       continue;
     }
     if (entry.isDirectory()) {
+      // Matched on the root-relative POSIX path with the SAME predicates
+      // the preview simulator uses, so the two can't drift on which
+      // directories go.
+      const rel = path.relative(root, full).split(path.sep).join('/');
       // If a directory's purpose is exclusively tied to a feature, drop it whole.
-      if (disabled.has('supabase') && isInsideSupabaseDir(full)) {
+      if (disabled.has('supabase') && isInsideSupabaseTree(rel)) {
         await rm(full, { recursive: true, force: true });
         continue;
       }
@@ -139,11 +143,11 @@ async function walkAndStrip(
       // in the playground stays cache-cheap.
       if (!options.keepShells) {
         const platform = variants['platform'];
-        if (isInsideDesktopShellDir(full) && platform !== 'desktop') {
+        if (isInsideDesktopShellTree(rel) && platform !== 'desktop') {
           await rm(full, { recursive: true, force: true });
           continue;
         }
-        if (isInsideMobileShellDir(full) && platform !== 'mobile') {
+        if (isInsideMobileShellTree(rel) && platform !== 'mobile') {
           await rm(full, { recursive: true, force: true });
           continue;
         }
@@ -151,7 +155,7 @@ async function walkAndStrip(
       // Directories still recurse sequentially — bounded depth in the
       // template tree means there's nothing to gain from racing them,
       // and serial recursion keeps fd usage predictable.
-      await walkAndStrip(full, disabled, variants, options);
+      await walkAndStrip(root, full, disabled, variants, options);
       continue;
     }
     if (!entry.isFile()) continue;
@@ -203,22 +207,22 @@ async function runWithConcurrency(
 }
 
 /**
- * True iff `p` (absolute path with mixed separators OR a POSIX-relative
- * template-rooted path) is one of `segments` itself or a descendant of
- * any of them. Replaces six near-duplicate predicates that each
- * normalised separators inline before checking a single segment.
+ * True iff the project-root-relative path `relPath` is one of `segments`
+ * itself or a descendant of any of them. The single implementation behind
+ * both the CLI walker and the preview simulator (they used to carry
+ * separate absolute-path `endsWith` copies).
  *
  * `segments` are POSIX-relative path roots (e.g. `'src/shared/supabase'`,
- * `'apps/desktop'`). The rule is intentionally segment-aware: matching
- * `'src/shared/supabase'` does NOT match `'src/shared/supabase-helpers'`
- * because the comparison uses path-component boundaries.
+ * `'apps/desktop'`). Matching is anchored at the project root and
+ * segment-aware: `'src/shared/supabase'` does NOT match
+ * `'src/shared/supabase-helpers'`, nor a nested `'x/apps/desktop'`.
+ * Never pass an absolute path — its ancestors (e.g. a user scaffolding
+ * into `~/work/apps/desktop/my-app`) are outside the project.
  */
-function isInsideAny(p: string, segments: readonly string[]): boolean {
-  const norm = p.replace(/\\/g, '/');
+function isInsideAny(relPath: string, segments: readonly string[]): boolean {
+  const norm = relPath.replace(/\\/g, '/');
   for (const seg of segments) {
-    if (norm === seg || norm.endsWith(`/${seg}`)) return true;
-    if (norm.includes(`/${seg}/`)) return true;
-    if (norm.startsWith(`${seg}/`)) return true;
+    if (norm === seg || norm.startsWith(`${seg}/`)) return true;
   }
   return false;
 }
@@ -227,19 +231,22 @@ const SUPABASE_SEGMENTS = ['src/shared/supabase'] as const;
 const DESKTOP_SHELL_SEGMENTS = ['apps/desktop'] as const;
 const MOBILE_SHELL_SEGMENTS = ['apps/mobile'] as const;
 
-function isInsideSupabaseDir(p: string): boolean {
-  const norm = p.replace(/\\/g, '/');
-  return norm.endsWith('/src/shared/supabase');
-}
+/**
+ * Extensions whose files are documentation, never code. Block markers in
+ * them are always quoted examples (e.g. the design-preset snippet in
+ * `.agent/skills/customize-design/SKILL.md`), so the block-level strip
+ * skips them — before this, a `--no-supabase` / non-cyberpunk scaffold
+ * shipped skill docs with their worked examples silently cut out.
+ */
+const BLOCK_STRIP_EXEMPT_EXTENSIONS: ReadonlySet<string> = new Set(['.md', '.mdx']);
 
-function isInsideDesktopShellDir(p: string): boolean {
-  const norm = p.replace(/\\/g, '/');
-  return norm.endsWith('/apps/desktop');
-}
-
-function isInsideMobileShellDir(p: string): boolean {
-  const norm = p.replace(/\\/g, '/');
-  return norm.endsWith('/apps/mobile');
+/**
+ * True when `file` (absolute or relative, any separator) must keep its
+ * `@eikon:*` begin/end blocks verbatim. Exported so the preview
+ * simulator can apply the same rule to the file contents it renders.
+ */
+export function isBlockStripExempt(file: string): boolean {
+  return BLOCK_STRIP_EXEMPT_EXTENSIONS.has(path.extname(file).toLowerCase());
 }
 
 async function stripFile(
@@ -278,6 +285,11 @@ async function stripFile(
     }
   }
 
+  // Docs quote complete marker blocks as copy-paste examples (the
+  // `.agent/skills/*` guides); block-stripping them would delete the very
+  // examples that teach the grammar. File-level markers above still apply.
+  if (isBlockStripExempt(file)) return;
+
   let out = raw;
   for (const feature of disabled) {
     out = stripBlocksForFeature(out, feature);
@@ -301,8 +313,6 @@ async function stripFile(
 
 // Re-export for potential reuse in tests.
 export { stripBlocksForFeature, stripBlocksForVariant, runWithConcurrency };
-// Reference exported helpers so unused-export lints don't trigger.
-export const __BLOCK_RE_FOR_TESTS = BLOCK_RE;
 
 // Marker regexes + prune passes, re-exposed for the preview server's
 // `simulate-strip.ts` and for unit tests. Importantly: these are
@@ -328,10 +338,8 @@ export const PLATFORM_SCRIPT_TAGS = PLATFORM_SCRIPTS;
 export const PLATFORM_ROOT_FILES = PLATFORM_ONLY_ROOT_FILES;
 
 /**
- * Predicate flavours of the directory-level removal rules. The CLI's
- * strip walker uses inline checks (it has the absolute path); the
- * simulator works with relative POSIX paths so it gets a normalised
- * version here.
+ * The directory-level removal rules, shared by the CLI's strip walker
+ * and the preview simulator.
  *
  * `relPath` is template-relative and POSIX-separated, e.g.
  * `'apps/desktop/src-tauri/Cargo.toml'`.

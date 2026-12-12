@@ -15,7 +15,7 @@ interface FileResponse {
 }
 
 /**
- * 6-tuple of params accepted by `/api/file-content` (Phase F's
+ * The 7 `BuildInputs` params accepted by `/api/file-content` (Phase F's
  * cache-decoupled endpoint). The simulator strips the file in memory
  * for the given inputs and returns the post-strip text — no viteBuild
  * involved, so flipping a runtime axis (design / ui / layout /

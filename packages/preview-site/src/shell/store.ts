@@ -250,7 +250,7 @@ export interface UiStore {
   /**
    * Hash for which the FileExplorer has finished loading the file tree.
    * Phase F decoupled the explorer from the build cache — it now hits
-   * `/api/files-tree?<6 params>` and asserts this hash on response so the
+   * `/api/files-tree?<7 params>` and asserts this hash on response so the
    * App-level overlay can clear once the tree matches the current build
    * state. Before the decoupling there was a real race here; now it's
    * primarily a sentinel that keeps the overlay coordinator stable

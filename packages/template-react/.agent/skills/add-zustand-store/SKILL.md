@@ -176,14 +176,14 @@ whole thing in one pass. The steps below are the **store-only** subset.
 
    interface <Name>StoreState {
      // -- State --
-     items: <Thing>[];
+     <things>: <Thing>[];
      isLoading: boolean;
      isInitialized: boolean;
      error: string | null;
 
      // -- Operations --
      initialize: () => Promise<void>;
-     add: (input: Create<Thing>Input) => Promise<<Thing>>;
+     add<Thing>: (input: Create<Thing>Input) => Promise<<Thing>>;
      reset: () => void;
    }
 
@@ -191,7 +191,7 @@ whole thing in one pass. The steps below are the **store-only** subset.
    // Store
    // =================================================================================================
 
-   const INITIAL = { items: [] as <Thing>[], isLoading: false, isInitialized: false, error: null };
+   const INITIAL = { <things>: [] as <Thing>[], isLoading: false, isInitialized: false, error: null };
 
    const <name>Store = createStore<<Name>StoreState>()(
      subscribeWithSelector((set, get) => ({
@@ -201,16 +201,16 @@ whole thing in one pass. The steps below are the **store-only** subset.
          if (get().isInitialized || get().isLoading) return;
          set({ isLoading: true, error: null });
          try {
-           const items = await <name>Service.getAll();
-           set({ items, isLoading: false, isInitialized: true });
+           const <things> = await <name>Service.get<Things>();
+           set({ <things>, isLoading: false, isInitialized: true });
          } catch (e) {
            set({ isLoading: false, isInitialized: true, error: String(e) });
          }
        },
 
-       add: async (input) => {
-         const created = await <name>Service.add(input);
-         set((s) => ({ items: [created, ...s.items] }));
+       add<Thing>: async (input) => {
+         const created = await <name>Service.add<Thing>(input);
+         set((s) => ({ <things>: [created, ...s.<things>] }));
          return created;
        },
 
@@ -232,7 +232,7 @@ whole thing in one pass. The steps below are the **store-only** subset.
    import { useStore } from 'zustand';
    import { <name>Store } from '../store/<name>Store';
 
-   function use<Things>() { return useStore(<name>Store, (s) => s.items); }
+   function use<Things>() { return useStore(<name>Store, (s) => s.<things>); }
    function use<Thing>Loading() { return useStore(<name>Store, (s) => s.isLoading); }
    function use<Thing>Initialized() { return useStore(<name>Store, (s) => s.isInitialized); }
    function use<Thing>Error() { return useStore(<name>Store, (s) => s.error); }
@@ -240,15 +240,27 @@ whole thing in one pass. The steps below are the **store-only** subset.
    export { use<Things>, use<Thing>Loading, use<Thing>Initialized, use<Thing>Error };
    ```
 
-4. **Write `selectors/computed.ts`** — cheap derived values (`*Total`, `*ByStatus`, etc).
+4. **Write `selectors/computed.ts`** — cheap derived values (`*Total`, `*ByStatus`, etc). A selector that returns a **new array or object** (`filter`, a counts record, …) MUST be wrapped in `useShallow` from `zustand/react/shallow`; zustand v5 hands selectors straight to `useSyncExternalStore`, so an unstable result loops forever ("Maximum update depth exceeded"):
+
+   ```ts
+   import { useStore } from 'zustand';
+   import { useShallow } from 'zustand/react/shallow';
+
+   function use<Things>ByStatus(status: <Thing>Status) {
+     return useStore(
+       <name>Store,
+       useShallow((s) => s.<things>.filter((x) => x.status === status))
+     );
+   }
+   ```
 
 5. **Write `selectors/memoized.ts`** — id-keyed or argument-parameterised selectors that wrap `useMemo` over the selector function:
 
    ```ts
    function use<Thing>ById(id: string | undefined): <Thing> | undefined {
      const selector = useMemo(
-       () => (state: { items: <Thing>[] }) =>
-         id ? state.items.find((x) => x.id === id) : undefined,
+       () => (state: { <things>: <Thing>[] }) =>
+         id ? state.<things>.find((x) => x.id === id) : undefined,
        [id],
      );
      return useStore(<name>Store, selector);
@@ -262,12 +274,12 @@ whole thing in one pass. The steps below are the **store-only** subset.
    import { <name>Store } from '../store/<name>Store';
    import type { <Name>StoreState } from '../store/<name>Store';
 
-   type <Name>Actions = Pick<<Name>StoreState, 'initialize' | 'add' | 'reset'>;
+   type <Name>Actions = Pick<<Name>StoreState, 'initialize' | 'add<Thing>' | 'reset'>;
 
    function use<Thing>Actions(): <Name>Actions {
      return useMemo(() => {
        const s = <name>Store.getState();
-       return { initialize: s.initialize, add: s.add, reset: s.reset };
+       return { initialize: s.initialize, add<Thing>: s.add<Thing>, reset: s.reset };
      }, []);
    }
 

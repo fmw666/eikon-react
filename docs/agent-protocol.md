@@ -122,6 +122,6 @@ This protocol is intentionally minimal. Three rules govern its evolution:
 
 ## Why not just `AGENTS.md`?
 
-The single-file `AGENTS.md` convention is great for very small projects, but at the scale of a starter that ships ~8 rules and ~7 skills, a single file becomes hard to navigate, hard to diff, and hard to selectively load (an agent loading the full document spends tokens on rules irrelevant to the current task). The `.agent/` directory keeps each rule and skill loadable in isolation while still being easy for a human to browse.
+The single-file `AGENTS.md` convention is great for very small projects, but at the scale of a starter that ships 10 rules and 13 skills, a single file becomes hard to navigate, hard to diff, and hard to selectively load (an agent loading the full document spends tokens on rules irrelevant to the current task). The `.agent/` directory keeps each rule and skill loadable in isolation while still being easy for a human to browse.
 
 If your project is small enough that an `AGENTS.md` works, that's fine — you can collapse the `.agent/` directory into a single file once it stops growing. The conventions documented here will still apply.

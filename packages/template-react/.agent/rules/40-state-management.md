@@ -132,7 +132,7 @@ The store is exported only so tests and devtools can poke `getState()`.
 
 - Use for any data loaded from a backend (Supabase, REST, GraphQL).
 - Query keys are arrays, prefixed with the feature name: `['counter', 'history', userId]`.
-- Co-locate query/mutation hooks in `features/<name>/services/` or `features/<name>/hooks/`. They wrap a thin async function that hits the API.
+- Co-locate query/mutation hooks in `features/<name>/hooks/` (a `services/` dir turns the feature into a data-layer feature and `feature-shape.test.ts` then demands the full store/selectors/services tree). They wrap a thin async function that hits the API.
 - Don't shoehorn UI flags into TanStack Query cache. Use local state or a Zustand store.
 
 ## Context API
@@ -155,4 +155,4 @@ in enforceable form.
 
 - ❌ PR-010: `from 'redux' | '@reduxjs/toolkit' | 'mobx' | 'jotai' | 'recoil'` — the sanctioned primitives are `useState`/`useReducer`, Zustand, and TanStack Query; no fourth state library. rg: `from ['"](redux|@reduxjs/toolkit|mobx|mobx-react|jotai|recoil)['"]`
 - ❌ PR-011: `from 'axios'` (or other HTTP clients) — server data flows through `fetch` wrapped in TanStack Query or the feature service layer. rg: `from ['"](axios|got|ky|superagent)['"]`
-- ❌ PR-012: a feature **component/page** importing its own `store/` directly — components see only the `selectors/` barrel and the service facade; the store is exported for tests/devtools only. rg (inside `features/*/components` and `features/*/pages`): `from ['"][^'"]*/store/`
+- ❌ PR-012: a data-layer feature's **component/page** importing its own `store/` directly — components see only the `selectors/` barrel and the service facade; the store is exported for tests/devtools only (enforced by `boundary-imports.test.ts` Rule 6). rg (inside `features/*/components` and `features/*/pages`): `from ['"][^'"]*/store/`

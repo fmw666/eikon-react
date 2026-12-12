@@ -40,7 +40,7 @@ src/
 │       │   └── <feature>Service.ts               # exported facade — call serviceFactory inside
 │       ├── pages/                # Route-level components belonging to this feature
 │       ├── i18n/                 # Per-feature translation namespace (en.json, zh.json)
-│       ├── routes.tsx            # Optional: <Route> declarations + loadNamespace() prefetch
+│       ├── routes.tsx            # REQUIRED: <Route> declarations + loadNamespace() prefetch
 │       ├── types.ts              # Feature-scoped TypeScript types
 │       ├── index.ts              # PUBLIC API barrel — the only file external code may import
 │       └── __tests__/            # Tests mirroring this feature's source layout
@@ -59,9 +59,19 @@ features use plural `stores/`. The `counter` feature in the
 template is an example of the pure-client form; `auth` and `tasks` are
 examples of the data-layer form.
 
+The shape is decided by one thing: **a feature that has a `services/`
+directory is a data-layer feature** (`__tests__/structure/_helpers.ts`
+`detectFeatureShape`), and `feature-shape.test.ts` then requires the full
+`store/` + `selectors/{basic,computed,actions,index}.ts` +
+`services/{interfaces,implementations,factory}` + facade tree. A
+pure-client feature that talks to a fixed backend through TanStack Query
+keeps its fetcher + `use<X>Query` hook in `hooks/`, never in `services/`.
+Every feature — either shape — must have `index.ts`, `routes.tsx` and
+`pages/`.
+
 ## Import boundary rules
 
-These are enforced by `eslint-plugin-import`'s `import/no-restricted-paths` in [eslint.config.js](../../eslint.config.js):
+Rules 1–3 are enforced by `eslint-plugin-import`'s `import/no-restricted-paths` in [eslint.config.js](../../eslint.config.js) (one generated zone per feature), and all four are re-asserted by [`__tests__/structure/boundary-imports.test.ts`](../../__tests__/structure/boundary-imports.test.ts):
 
 1. A feature **must not** import internal files from another feature. To use feature `B` from feature `A`, import only from `@/features/B` (which resolves to `B/index.ts`).
 2. `src/shared/` **must not** import from `src/features/`. Shared code is leaf-level.
@@ -120,7 +130,7 @@ the import-boundary section above in enforceable form; the executable fence is
 [`__tests__/structure/boundary-imports.test.ts`](../../__tests__/structure/boundary-imports.test.ts)
 (ripgrep needs `-P` for the look-ahead patterns).
 
-- ❌ PR-001: `from '@/features/<name>/<deep>'` — cross-feature imports must target the barrel `@/features/<name>` or `@/features/<name>/routes`, never a deep path. rg: `from ['"]@/features/[^'"]+/(?!index|routes)['"]`
+- ❌ PR-001: `from '@/features/<name>/<deep>'` — cross-feature imports must target the barrel `@/features/<name>` or `@/features/<name>/routes`, never a deep path. rg: `from ['"]@/features/[^/'"]+/(?!(?:index|routes)['"])`
 - ❌ PR-002: `@/features/*` imported from `src/shared/**` — `shared/` is leaf-level and must not depend on features. rg (inside `src/shared/`): `from ['"]@/features/`
-- ❌ PR-003: `@/features/<name>/components/...` from `src/app/**` — the app shell consumes a feature only via its barrel or `routes`. rg (inside `src/app/`): `from ['"]@/features/[^'"]+/(?!index|routes)`
-- ❌ PR-004: `from '@/styles/...'` anywhere but `src/main.tsx` — styles are a side-effect import owned solely by the entrypoint. rg: `from ['"]@/styles/`
+- ❌ PR-003: `@/features/<name>/components/...` from `src/app/**` — the app shell consumes a feature only via its barrel or `routes`. rg (inside `src/app/`): `from ['"]@/features/[^/'"]+/(?!(?:index|routes)['"])`
+- ❌ PR-004: `import '@/styles/...'` anywhere but `src/main.tsx` — styles are a side-effect import owned solely by the entrypoint. rg (excluding `src/main.tsx`): `import\s+(?:[^'"]*from\s+)?['"]@/styles/`

@@ -5,10 +5,10 @@ Most relevant files:
 - `server/builder.ts` (LRU-cached vite builds keyed on inputs hash)
 - `server/hash.ts` (cache key derivation; CACHE_SCHEMA_VERSION)
 - `server/simulate-strip.ts` (simulates the CLI's strip-features for the file-tree panel)
-- `server/handlers.ts`, `server/prod.ts`, `server/dev.ts`
+- `server/handlers.ts`, `server/prod.ts`, `server/middleware.ts`, `server/copy-tree.ts`
 - `server/fingerprint.ts` (template-rev caching)
 - `scripts/prebuild-variants.ts` (warm cache)
-- `src/lib/params-schema.ts`, `src/lib/store.ts`
+- `src/lib/params-schema.ts`, `src/lib/params-store.ts`
 - `vite.config.ts`, `tsup.config.ts`, root `Dockerfile`, root `fly.toml`
 - `package.json`
 

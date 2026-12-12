@@ -59,8 +59,8 @@ for cleaner diffs.
 - Leaf keys are **camelCase** (`toastIncreased`, not
   `toast_increased`).
 - Interpolation uses `{{name}}` inside the value, never the key.
-- Two-level nesting is the practical maximum: `status.pending`,
-  `new.form.title` — stop there.
+- Keep nesting shallow — two levels (`status.pending`) is the norm and
+  three (`new.form.title`) the maximum; stop there.
 
 ## Step 2 — consume with `useTranslation(<ns>)`
 
@@ -85,7 +85,7 @@ If the new key lives in an existing feature, its `routes.tsx` already
 calls `loadNamespace('<feature>')` in `lazy()` — nothing more to do.
 
 If you're introducing the **first** key for a brand-new feature, see
-[add-feature/SKILL.md](../add-feature/SKILL.md) step "Wire i18n".
+[add-feature/SKILL.md](../add-feature/SKILL.md) steps 4 and 8.
 Briefly: create `i18n/{en,zh}.json` inside the feature folder, then
 prefetch the namespace from the feature's `routes.tsx`:
 
@@ -101,8 +101,8 @@ const MyPage = lazy(async () => {
 });
 ```
 
-The shared `<Suspense>` in
-[RootLayout](../../../src/app/layouts/RootLayout.tsx) catches any
+The `<Suspense>` around the `<Outlet />` in each `*RootLayout.tsx`
+variant under `src/app/layouts/` catches any
 late-loading namespace, so even if you forget to prefetch the lazy
 load still works — it just shows the route fallback marginally
 longer.

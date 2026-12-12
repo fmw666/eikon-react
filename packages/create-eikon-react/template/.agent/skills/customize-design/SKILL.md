@@ -28,7 +28,8 @@ template", "add a dark blue theme", "switch the default look to
 Linear", or "expose another preset to the CLI". Re-read
 [rules/20-tailwind-v4.md](../../rules/20-tailwind-v4.md) first — it
 encodes the non-negotiables (CSS-first, no `tailwind.config.js`, no
-hex/rgb in components, tokens live in `@theme`).
+hex/rgb in components, base tokens live in `@theme`, presets in
+`:root.design-<name>` / `.dark.design-<name>`).
 
 ## Built-in presets (the `--design <value>` CLI choices)
 
@@ -90,20 +91,14 @@ Or pick one interactively in the playground (`pnpm preview:dev` → Design dropd
 │ src/styles/index.css        ← ONE FILE, the only place tokens    │
 │ ├── @theme  { … }           ← base tokens (colours, radii, fonts)│
 │ ├── .dark   { … }           ← dark-mode colour overrides         │
-│ ├── @eikon:variant(design=default)        ← presets, each pair of│
-│ ├── @eikon:variant(design=apple)          │ @theme + .dark      │
-│ ├── @eikon:variant(design=linear)         │ overrides; each     │
-│ ├── @eikon:variant(design=anthropic)      │ @theme adds         │
-│ ├── @eikon:variant(design=vercel)         │ typography /        │
-│ ├── @eikon:variant(design=notion)         │ density / shadow    │
-│ ├── @eikon:variant(design=flat)           │ tokens on top of    │
-│ ├── @eikon:variant(design=material)       │ palette. 14 in all. │
-│ ├── @eikon:variant(design=skeuomorphism)  │                     │
-│ ├── @eikon:variant(design=neumorphism)    │                     │
-│ ├── @eikon:variant(design=liquid-glass)   │                     │
-│ ├── @eikon:variant(design=claymorphism)   │                     │
-│ ├── @eikon:variant(design=aurora)         │                     │
-│ └── @eikon:variant(design=neo-brutalism)  ┘                     │
+│ ├── @eikon:variant(design=default)        ← presets, 22 in all │
+│ ├── @eikon:variant(design=apple)          │ (default … evopi, │
+│ ├── …                                     │ same order as     │
+│ └── @eikon:variant(design=evopi)          ┘ VARIANT_CHOICES)  │
+│       each block = :root.design-<name> { … }  (light overrides)│
+│                  + .dark.design-<name> { … } (dark overrides)  │
+│       the CLI adds class="design-<name>" to <html> in          │
+│       index.html (create-eikon-react/src/inject-html-variants) │
 └──────────────────────────────────────────────────────────────────┘
         │                                          │
         ▼                                          ▼
@@ -160,10 +155,10 @@ Four immutable rules:
    Always reach for utilities (`bg-[var(--color-xxx)]`, `text-sm`,
    `p-6`, `shadow-md`, etc.). If a token doesn't exist, add it to
    `@theme` first; never use arbitrary values like `text-[15px]`.
-2. **Every preset MUST ship both halves** — an `@theme` block AND a
-   `.dark` block — otherwise the base `.dark` from earlier in the
-   same file will punch through the preset's `--color-primary` and
-   silently revert it.
+2. **Every preset MUST ship both halves** — a `:root.design-<name>`
+   block AND a `.dark.design-<name>` block — otherwise the base `.dark`
+   from earlier in the same file will punch through the preset's
+   `--color-primary` and silently revert it.
 3. **Typography / spacing / shadow tokens are optional per preset.**
    Override only what makes the preset's brand voice distinct
    (`apple` widens spacing + larger body; `vercel` tightens both).
@@ -181,13 +176,13 @@ Four immutable rules:
 ```
 Is the user asking to …
 ├── "change the primary colour" / tweak one token
-│       → Task A: edit @theme / .dark in index.css
+│       → Task A: edit @theme / .dark (or the preset's blocks) in index.css
 ├── "switch the default to Linear" / "use the Anthropic look"
 │       → Task B: change the default in TWO schemas + verify
 ├── "add a sky-blue theme" / "expose another preset (e.g. Material You)"
 │       → Task C: full preset checklist (CSS + CLI + playground)
 └── "add a new colour token (e.g. --color-success)"
-        → Task D: token addition (touch @theme, .dark, every preset)
+        → Task D: token addition (touch @theme, .dark, presets as needed)
 ```
 
 ---
@@ -199,18 +194,20 @@ colour (e.g. "make primary slightly more teal").
 
 1. Open
    [src/styles/index.css](../../../src/styles/index.css) and locate
-   the relevant `@theme { ... }` block.
-2. Change the OKLCH value. Prefer keeping the existing channel format
-   (the file standardises on `oklch(L C H)`); don't sprinkle hex /
-   rgb — they don't get the perceptual-uniformity benefit and they
-   clash with the rule from `20-tailwind-v4.md`.
+   the relevant block — base `@theme { ... }`, or the preset's
+   `:root.design-<name> { ... }`.
+2. Change the value, keeping the block's existing channel format.
+   Most blocks use `oklch(L C H)`; a few brand-faithful presets
+   (`material`, `editorial`, …) carry the brand's published hex
+   values — keep whatever the block already uses rather than mixing.
 3. If the token is one whose contrast flips in dark mode (e.g.
    `--color-primary`, `--color-background`, `--color-foreground`,
-   `--color-card`), update the matching value in `.dark { ... }`
+   `--color-card`), update the matching value in `.dark { ... }` /
+   `.dark.design-<name> { ... }`
    too. Aim for **≥ 4.5:1** contrast against the corresponding
    `*-foreground` token (use the OKLCH lightness channel as a quick
    proxy — see "Contrast cheatsheet" below).
-4. Run `pnpm --filter @eikon/react dev` and toggle the
+4. Run `pnpm dev` and toggle the
    `ThemeToggle` in the top-right of the running app. The change
    should hot-reload; if dark mode is now broken, you skipped step 3.
 
@@ -236,14 +233,16 @@ e.g. `linear` instead of `default`. Two places must change in
 lock-step:
 
 1. **CLI default** — edit
-   [packages/create-eikon-react/src/strip-features.ts](../../../../create-eikon-react/src/strip-features.ts)
+   [packages/create-eikon-react/src/variant-types.ts](../../../../create-eikon-react/src/variant-types.ts)
    `DEFAULT_VARIANTS`:
 
    ```ts
    export const DEFAULT_VARIANTS: VariantSelections = {
+     platform: 'web',
      design: 'linear',   // ← was 'default'
      layout: 'stacked',
      ui: 'animate-ui',
+     toastPosition: 'top-right',
    };
    ```
 
@@ -276,7 +275,7 @@ pnpm --filter @eikon/preview build         # playground compiles
 
 ---
 
-## Task C — add a brand-new preset (e.g. `cyberpunk`)
+## Task C — add a brand-new preset (e.g. `synthwave`)
 
 Use whenever the user wants a new design option exposed to the
 `--design` flag and the playground dropdown. The work crosses 3
@@ -293,13 +292,15 @@ source URL — future readers will thank you.
 
 Edit
 [src/styles/index.css](../../../src/styles/index.css), append a new
-block at the end of the **design axis** section (after `notion`):
+block at the end of the **design axis** section (after `evopi`). The
+example below is a variant of the shipped `cyberpunk` preset under a
+new name — pick a name that isn't already in `VARIANT_CHOICES.design`:
 
 ```css
-/* @eikon:variant(design=cyberpunk) begin */
-/* Cyberpunk-style — neon magenta primary on near-black, mono typeface.
+/* @eikon:variant(design=synthwave) begin */
+/* Synthwave-style — neon magenta primary on near-black, mono typeface.
  * Source: <add the brand reference URL you copied colours from> */
-@theme {
+:root.design-synthwave {
   /* --- palette (required) --- */
   --color-primary: oklch(0.7 0.27 320);          /* neon magenta */
   --color-primary-foreground: oklch(0.1 0 0);
@@ -341,7 +342,7 @@ block at the end of the **design axis** section (after `notion`):
   --scrollbar-thumb-radius: 0rem;
   --scrollbar-thumb-border: 2px;
 }
-.dark {
+.dark.design-synthwave {
   --color-background: oklch(0.12 0.04 280);
   --color-foreground: oklch(0.95 0.18 180);
   --color-card: oklch(0.16 0.05 280);
@@ -359,17 +360,17 @@ block at the end of the **design axis** section (after `notion`):
   --scrollbar-thumb: oklch(0.5 0.22 320 / 0.5);
   --scrollbar-thumb-hover: oklch(0.78 0.27 320);
 }
-/* @eikon:variant(design=cyberpunk) end */
+/* @eikon:variant(design=synthwave) end */
 ```
 
 Checklist for the preset itself:
 
 - [ ] Block is wrapped in the exact marker `@eikon:variant(design=<name>) begin/end` so `strip-features` can find it.
-- [ ] Contains BOTH an `@theme { ... }` block (light) and a `.dark { ... }` block (dark). Skipping the dark block is the #1 mistake — the base `.dark` will leak through.
+- [ ] Contains BOTH a `:root.design-<name> { ... }` block (light) and a `.dark.design-<name> { ... }` block (dark). Skipping the dark block is the #1 mistake — the base `.dark` will leak through. Never write a bare `@theme` / `.dark` inside a preset: those are global and would override every other preset in the unstripped template.
 - [ ] **Palette (required)**: Override at least `--color-primary`, `--color-primary-foreground`, `--color-ring`, `--color-accent`. Override more (`--color-background`, `--color-card`, `--color-border`) when the preset's identity demands it.
 - [ ] **Typography / density / shadow (optional)**: Override `--spacing`, `--text-base` (+ `--text-base--line-height`), `--font-weight-medium / -semibold`, `--tracking-tight`, `--shadow-sm / -md / -lg` to express density and typographic rhythm. Omit any that match the default — Tailwind v4 fallbacks will take over.
 - [ ] **Scrollbar (optional)**: Override `--scrollbar-{size,thumb,thumb-hover,thumb-radius,thumb-border}` (light) plus matching `--scrollbar-thumb` / `--scrollbar-thumb-hover` in `.dark`. Keep the thumb radius in the same family as `--radius-sm/-md` and the gutter size proportional to `--spacing` so the scrollbar reads as part of the same design language.
-- [ ] All colour values use `oklch(...)`. Don't mix in `#hex` / `rgb(...)` / `hsl(...)` — the codebase only uses OKLCH in `index.css` and we want to keep grep clean.
+- [ ] Prefer `oklch(...)` for colour values. Brand-faithful presets may keep a brand's published hex values (as `material` does), but don't mix formats inside one block.
 - [ ] Pass the **contrast cheatsheet** (see below).
 
 ### Step 2 — register in the CLI
@@ -387,7 +388,9 @@ const VARIANT_CHOICES = {
     'anthropic',
     'vercel',
     'notion',
-    'cyberpunk',   // ← add at the end; order = display order in the prompt
+    // … flat → pixel …
+    'evopi',
+    'synthwave',   // ← add at the end; order = display order in the prompt
   ] as const,
   ...
 };
@@ -396,7 +399,7 @@ const VARIANT_CHOICES = {
 This single edit drives three things:
 
 1. The interactive `select` prompt during `create-eikon-react`.
-2. The `--design cyberpunk` flag validation in non-interactive mode.
+2. The `--design synthwave` flag validation in non-interactive mode.
 3. The set of values the type system narrows to.
 
 ### Step 3 — register in the playground
@@ -412,7 +415,8 @@ to extend BOTH `values` AND `valueLabels`:
   values: [
     'default', 'apple', 'linear',
     'anthropic', 'vercel', 'notion',
-    'cyberpunk',
+    /* … flat → evopi … */
+    'synthwave',
   ],
   default: 'default',
   cliFlag: 'design',
@@ -425,7 +429,7 @@ to extend BOTH `values` AND `valueLabels`:
     anthropic: 'Anthropic (Claude orange + serif)',
     vercel: 'Vercel Geist (mono ink)',
     notion: 'Notion (warm gray + blue)',
-    cyberpunk: 'Cyberpunk (neon)',   // ← keep the format consistent
+    synthwave: 'Synthwave (neon)',   // ← keep the format consistent
   },
 },
 ```
@@ -441,14 +445,14 @@ raw value, so a missing label is graceful but ugly.
 pnpm --filter create-eikon-react test
 
 # 2. Scaffold into a throwaway dir and visually confirm.
-node packages/create-eikon-react/dist/index.js my-cyberpunk-app \
-     --design cyberpunk --yes --no-install --no-git
-# inspect: my-cyberpunk-app/src/styles/index.css should contain ONLY
-# the cyberpunk block from the design axis.
+node packages/create-eikon-react/dist/index.js my-synthwave-app \
+     --design synthwave --yes --no-install --no-git
+# inspect: my-synthwave-app/src/styles/index.css should contain ONLY
+# the synthwave block from the design axis.
 
 # 3. Playground compiles + the new option appears.
 pnpm --filter @eikon/preview dev
-# open http://localhost:5173 and choose Design → Cyberpunk
+# open http://localhost:5173 and choose Design → Synthwave
 ```
 
 ### Step 5 — run the gates
@@ -491,7 +495,8 @@ audit the current set).
    ```
 
 2. **If any existing design preset should override this token**, add
-   matching entries to that preset's `@theme` AND `.dark` blocks too.
+   matching entries to that preset's `:root.design-<name>` AND
+   `.dark.design-<name>` blocks too.
    It's fine — and usually preferred — for presets to inherit the
    base value silently; only override when the preset's identity
    demands a different value (e.g. `vercel` would want a monochrome

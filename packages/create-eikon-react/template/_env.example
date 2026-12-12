@@ -5,4 +5,7 @@ VITE_APP_NAME="Eikon App"
 # @eikon:feature(supabase) begin
 VITE_SUPABASE_URL=""
 VITE_SUPABASE_ANON_KEY=""
+# Set to "true" to keep using the in-memory Mock services even when the
+# Supabase vars above are filled in (screenshots, demos, e2e).
+VITE_USE_MOCK=""
 # @eikon:feature(supabase) end

@@ -55,7 +55,7 @@ severity: must
       └── components/…
   ```
 
-- Shared utility tests live in `src/shared/<area>/__tests__/`.
+- Shared tests live in `src/shared/<area>/__tests__/` only for the module-shaped areas (`theme/`, `i18n/`, `services/`, `supabase/`). `shared/ui/`, `shared/lib/` and `shared/hooks/` must stay flat (`shared-shape.test.ts`), so cover them through the feature / integration tests that use them.
 - True cross-cutting tests (e.g. router smoke tests, app shell wiring, integration tests) live in the top-level `__tests__/`. Five canonical subdirectories plus two required files; the structural fence at `__tests__/structure/tests-root.test.ts` enforces them:
   - `__tests__/setup.ts` — global setup (do not delete or rename)
   - `__tests__/test-utils.tsx` — shared helpers (`renderWithRouter`, `supabaseMockTrap`) importable as `@test/test-utils`

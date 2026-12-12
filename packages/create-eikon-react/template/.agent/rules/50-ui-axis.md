@@ -26,7 +26,7 @@ The choice is resolved at scaffold time by `applyUiSnapshot()` in
    each contains its own `src/shared/ui/*.tsx`, a `components.json`, and a
    `package-deps.json` listing the runtime deps that library needs.
 2. When you pick `--ui shadcn` or `--ui animate-ui`, the CLI:
-   - Deletes the seven REPLACEABLE primitives from the project's
+   - Deletes the twenty REPLACEABLE primitives from the project's
      `src/shared/ui/` (the project-authored ones).
    - Copies the snapshot's `src/shared/ui/*.tsx` over them.
    - Writes the snapshot's `components.json` to the project root (so
@@ -49,8 +49,8 @@ copies the result). End users never touch that script.
   toggles and aren't part of any UI registry; the scaffold owns them
   in every variant.
 - **Project-owned only when `--ui custom`**: the **twenty** primitives in
-  `REPLACEABLE_UI_FILES` at
-  [apply-ui-snapshot.ts:74](../../../create-eikon-react/src/apply-ui-snapshot.ts) —
+  `REPLACEABLE_UI_FILES` in
+  [apply-ui-snapshot.constants.ts](../../../create-eikon-react/src/apply-ui-snapshot.constants.ts) —
   the original 7 (`button.tsx`, `dialog.tsx`, `tabs.tsx`, `sheet.tsx`,
   `command.tsx`, `card.tsx`, `toaster.tsx`) plus the 13 form / display
   primitives shipped by the design-system audit pass (`input.tsx`,
@@ -86,7 +86,7 @@ The right path depends on `--ui`:
 If you're modifying the CLI itself to add a new primitive that should
 exist for all three `--ui` choices, three places must move together:
 
-1. `REPLACEABLE_UI_FILES` in `apply-ui-snapshot.ts`.
+1. `REPLACEABLE_UI_FILES` in `apply-ui-snapshot.constants.ts`.
 2. The COMPONENTS sync list in
    `packages/create-eikon-react/scripts/sync-ui-snapshots.mjs`.
 3. The corresponding entry in the animate-ui registry mapping inside
@@ -100,8 +100,8 @@ See [src/shared/ui/button.tsx](../../src/shared/ui/button.tsx) for the canonical
 
 The template ships three overlay primitives. Pick by *intent*, not aesthetics — see [skills/add-modal/SKILL.md](../skills/add-modal/SKILL.md) for the full decision tree.
 
-- **`src/shared/ui/dialog.tsx`** — centred overlay built on `@radix-ui/react-dialog`. Use for confirmations, forms, sized panels, nested confirms, or a fullscreen surface (override `DialogContent`'s `className` with `left-0 top-0 h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 rounded-none p-0`). The `<DialogTitle>` + `<DialogDescription>` pair is required for a11y — if a use case truly has no description, pass an empty `description=""` instead of skipping it.
-- **`src/shared/ui/sheet.tsx`** — edge-anchored drawer with `side="top" | "right" | "bottom" | "left"`. Header + footer stay pinned; `<SheetBody>` owns its own vertical scroll. Top/bottom panels grow to fit content up to `max-h-[80vh]`. **Note:** the file ships behind the `@eikon:variant(layout=mobile-drawer) file` marker — it is only kept for the `mobile-drawer` layout out of the box. To use a Sheet under a different layout, copy the file (and drop the marker) into your scaffolded project.
+- **`src/shared/ui/dialog.tsx`** — centred overlay built on `@radix-ui/react-dialog`. Use for confirmations, forms, sized panels, nested confirms, or a fullscreen surface (override `DialogContent`'s `className` with `left-0 top-0 h-[100dvh] w-screen max-w-none translate-x-0 translate-y-0 rounded-none p-0`). The `<DialogTitle>` + `<DialogDescription>` pair is required for a11y — if a use case truly has no description, pass `aria-describedby={undefined}` to `<DialogContent>` (Radix's documented opt-out) instead of silently skipping it. There is no `description` prop.
+- **`src/shared/ui/sheet.tsx`** — edge-anchored drawer; `side="top" | "right" | "bottom" | "left"` goes on `<SheetContent>` (default `right`), as in shadcn / animate-ui. Exports `Sheet`, `SheetTrigger`, `SheetClose`, `SheetPortal`, `SheetContent`, `SheetHeader`, `SheetFooter`, `SheetTitle`, `SheetDescription` — there is no `SheetBody`; wrap long content in your own `overflow-y-auto` region. Top/bottom panels grow to fit content up to `max-h-[80vh]`. **Note:** the file ships behind the `@eikon:variant(layout=mobile-drawer) file` marker — it is only kept for the `mobile-drawer` layout out of the box. To use a Sheet under a different layout, copy the file (and drop the marker) into your scaffolded project.
 - **`src/shared/ui/command.tsx`** — searchable command palette wrapping [`cmdk`](https://cmdk.paco.me). Exports `Command`, `CommandDialog`, `CommandInput`, `CommandList`, `CommandEmpty`, `CommandGroup`, `CommandItem`, `CommandSeparator`, `CommandShortcut`. The file ships unconditionally with every scaffold; the only consumer in the unstripped template is the examples showcase, but end users are free to import `Command*` from `@/shared/ui/command` in their own pages. Bind ⌘K / Ctrl+K with a `keydown` listener that calls `preventDefault()` before toggling `open`.
 
 For a globally-openable Modal driven by a store (auth, role switcher, app-wide composer), mirror the `features/auth` feature: a vanilla zustand store + selectors + a controlled `XModal` + an `XModalMount` mounted next to `<Toaster />` in [src/app/providers.tsx](../../src/app/providers.tsx). The Modal primitive stays presentational; the Mount wrapper owns toasts + i18n preload.
@@ -158,5 +158,5 @@ regressing PR can name the rule it broke. These restate the "Don't" section abov
 in enforceable form.
 
 - ❌ PR-020: `from 'framer-motion'` — use `motion` (the `motion/react` entrypoint) only. rg: `from ['"]framer-motion['"]`
-- ❌ PR-021: `from 'react-spring' | '@react-spring/*' | 'gsap'` — a single animation library (`motion`). rg: `from ['"](react-spring|@react-spring/web|gsap)['"]`
+- ❌ PR-021: `from 'react-spring' | '@react-spring/*' | 'gsap'` — a single animation library (`motion`). rg: `from ['"](react-spring|@react-spring/[^'"]+|gsap)['"]`
 - ❌ PR-022: `from 'react-hot-toast' | 'react-toastify' | 'notistack'` — toasts go through `@/shared/ui/toaster` (Sonner). rg: `from ['"](react-hot-toast|react-toastify|notistack)['"]`

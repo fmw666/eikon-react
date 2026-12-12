@@ -14,6 +14,9 @@
 // --- Core Libraries ---
 import * as React from 'react';
 
+// --- Core-related Libraries ---
+import { useTranslation } from 'react-i18next';
+
 // --- Third-party Libraries ---
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
@@ -143,6 +146,7 @@ function DialogContent({
   ...props
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>) {
   const open = useDialogOpen();
+  const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
   const overlayAnim = reduceMotion ? STATIC_MOTION : overlayMotion;
   const contentAnim = reduceMotion ? STATIC_MOTION : contentMotion;
@@ -170,7 +174,7 @@ function DialogContent({
               {children}
               <DialogPrimitive.Close
                 className="absolute right-3 top-3 rounded-md p-1 opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ring)]"
-                aria-label="Close"
+                aria-label={t('actions.close', { defaultValue: 'Close' })}
               >
                 <X className="h-4 w-4" />
               </DialogPrimitive.Close>

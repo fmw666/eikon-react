@@ -4,8 +4,6 @@ import { fileURLToPath } from 'node:url';
 
 import { TEMPLATE_COPY_SKIP } from '../../create-eikon-react/src/skip-list';
 
-import type { BuildInputs } from './hash';
-
 /**
  * Internal to the builder. Path layout, recursive-rm tuning, default build
  * inputs, the copy skip-list, and the cache-dir / readiness helpers — all of
@@ -48,6 +46,37 @@ export const UI_SNAPSHOTS_ROOT = path.resolve(
 );
 
 /**
+ * The strip engine source (`create-eikon-react/src`). The builder and the
+ * simulator import it directly, so a change there changes what a build
+ * produces even when the template is untouched.
+ */
+export const STRIP_ENGINE_SRC_DIR = path.resolve(
+  __dirname,
+  '..',
+  '..',
+  'create-eikon-react',
+  'src'
+);
+
+/**
+ * Source trees whose contents determine a preview build's output and can
+ * change under a running server: the template and the `--ui` snapshots
+ * laid over it. The dev watcher tracks both; `getTemplateRev()` re-hashes
+ * them after every invalidation, so editing either yields a new build
+ * hash (and a cold rebuild) instead of serving a stale cached bundle.
+ */
+export const REV_ROOTS: readonly string[] = [
+  TEMPLATE_REACT_DIR,
+  UI_SNAPSHOTS_ROOT,
+];
+
+/**
+ * Engine source also feeds the build key, but is hashed once per process
+ * (it is code the process has already loaded) — see `fingerprint.ts`.
+ */
+export const ENGINE_REV_ROOTS: readonly string[] = [STRIP_ENGINE_SRC_DIR];
+
+/**
  * Recursive-rm options tuned for Windows. NTFS releases file handles
  * asynchronously and antivirus / Windows Search / OneDrive routinely keep
  * freshly-written files locked for tens of milliseconds after a build, which
@@ -62,19 +91,6 @@ export const RM_OPTS = {
   maxRetries: 5,
   retryDelay: 100,
 } as const;
-
-/** Default param values used for pre-warming and for filling in missing keys
- *  on incoming /api/build requests. Kept in lock-step with
- *  packages/preview-site/src/lib/params-schema.ts. */
-export const DEFAULT_INPUTS: BuildInputs = {
-  platform: 'web',
-  supabase: false,
-  pm: 'pnpm',
-  design: 'default',
-  layout: 'stacked',
-  ui: 'animate-ui',
-  toastPosition: 'top-right',
-};
 
 // The skip list is the single CLI-authored source of truth. By reusing it
 // we guarantee the playground's file tree mirrors what `create-eikon-react`

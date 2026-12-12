@@ -29,8 +29,22 @@ import '@testing-library/jest-dom/vitest';
 
 import { cleanup } from '@testing-library/react';
 import i18n from 'i18next';
+import { MotionGlobalConfig } from 'motion/react';
 import { initReactI18next } from 'react-i18next';
 import { afterEach, beforeAll, vi } from 'vitest';
+
+// =================================================================================================
+// Motion
+// =================================================================================================
+
+/**
+ * Jump every `motion` animation straight to its end state. Tests assert
+ * on rendered output, not on tweens, and real Web Animations misbehave
+ * in a DOM shim: happy-dom >= 20.14 rejects `animation.finished` when
+ * motion cancels an animation on unmount, which Vitest reports as an
+ * unhandled rejection and fails the run.
+ */
+MotionGlobalConfig.skipAnimations = true;
 
 // =================================================================================================
 // JSDOM polyfills

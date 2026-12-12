@@ -36,8 +36,13 @@ Humans editing this project should also follow these rules — they encode the t
     ├── customize-design/SKILL.md          <- tweak tokens / switch design preset / add a new --design value
     ├── customize-toast/SKILL.md           <- tweak toast position / styling / Sonner props
     ├── write-component-test/SKILL.md
-    └── enable-supabase/SKILL.md          <- path A: factory + Mock impl; path B: direct TanStack Query
+    ├── enable-supabase/SKILL.md          <- path A: factory + Mock impl; path B: direct TanStack Query
+    └── variant-markers/SKILL.md          <- gate code on the design / layout / ui / toastPosition / platform axis
 ```
+
+Commands in rules and skills (`pnpm lint`, `pnpm test`, `pnpm dev`, …)
+are run from the project root. Inside the eikon-react monorepo, run
+them as `pnpm --filter @eikon/react <script>` instead.
 
 ## How an agent should use this directory
 

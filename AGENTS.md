@@ -13,8 +13,11 @@ packages**; the canonical conventions live in `docs/` and in the template's own
 | `packages/preview-site` | `@eikon/preview` (private) | **Playground** — reads the template live and runs the strip engine on demand. Internal; ships nothing to users. | Playground UX / build server. |
 
 `packages/create-eikon-react/template/` and `template-snapshots/` are
-**generated** from `template-react` at build time (via
-`scripts/sync-ui-snapshots.mjs` + the build) — **never edit them by hand**.
+**generated** — `template/` is mirrored from `template-react` by the CLI build
+(`scripts/sync-template.mjs`), and `template-snapshots/` (the `--ui shadcn` /
+`--ui animate-ui` primitive sets) is pulled from the upstream registries by the
+manually-run `pnpm --filter create-eikon-react sync-ui-snapshots` — **never
+edit either by hand**.
 `packages/template-react/.preview-cache/` is a gitignored build artifact (full
 template copies); never edit or commit it.
 
@@ -34,7 +37,7 @@ Requirements: Node `>=20.10`, pnpm `>=9` (`packageManager: pnpm@9.12.0`). Run
 | `pnpm lint` | ESLint across all packages (`--max-warnings 0`). |
 | `pnpm verify:fast` / `verify:pr` / `verify:full` | Tiered gates (`scripts/verify.mjs`). `verify:fast` = typecheck + lint + test + lockfile. |
 | `pnpm e2e` / `e2e:quick` / `e2e:pr` | CLI end-to-end scaffolding scenarios. |
-| `pnpm audit:design` | Design-token / class validity audit. |
+| `pnpm audit:design` | Scores every `--design` preset (completeness, contrast, brand fidelity, design voice). |
 | `pnpm format` | Prettier over `packages/*/{src,__tests__}`. |
 | `pnpm cli` | Run the `create-eikon-react` CLI locally. |
 
@@ -56,7 +59,8 @@ pre-push runs `pnpm verify:fast`. Don't bypass them.
 - **Hard prohibitions** are catalogued, grep-verifiable, in
   [docs/proposed-rules.md](docs/proposed-rules.md) (`PR-NNN` for the template,
   `PR-PV-NNN` for preview-site). Every entry has a backticked pattern you can
-  `rg` for; a clean tree returns zero matches.
+  `rg` for; a clean tree returns zero matches. Only the import-boundary rows
+  are backed by lint/tests — the library bans and `PR-PV-*` are grep-only.
 - **`.agent/` protocol** spec: [docs/agent-protocol.md](docs/agent-protocol.md).
   Architecture: [docs/architecture.md](docs/architecture.md).
   Platform targets: [docs/platform-targets.md](docs/platform-targets.md).
@@ -65,8 +69,11 @@ pre-push runs `pnpm verify:fast`. Don't bypass them.
 ### Per-package layout
 
 - **`template-react` is feature-first.** `src/app/` (shell: providers, router,
-  layouts), `src/features/<name>/` (one dir per capability, each with its own
-  `components/ hooks/ stores/ services/ pages/ types.ts index.ts __tests__/`),
+  layouts), `src/features/<name>/` (one dir per capability; every feature has
+  `index.ts`, `routes.tsx` and `pages/`, plus `components/ hooks/ i18n/
+  __tests__/` as needed — pure-client features keep state in `stores/`,
+  data-layer features use `store/ selectors/ services/`, see
+  `packages/template-react/.agent/rules/00-architecture.md`),
   `src/shared/` (cross-feature primitives), `src/styles/` (Tailwind v4 entry).
   Three import boundaries are **lint-enforced** via `import/no-restricted-paths`:
   1. a feature may not import another feature's internals — go through
@@ -97,7 +104,8 @@ introduce alternatives (the `PR-NNN` catalog enforces this):
 
 ## Testing
 
-Vitest in all three packages (happy-dom; opt-in browser mode in `template-react`;
+Vitest in all three packages (happy-dom in `template-react` and `preview-site`,
+plain node in `create-eikon-react`; opt-in browser mode in `template-react`;
 Supabase is mocked). Tests must stay green, **including the 12
 `packages/template-react/__tests__/structure/` scan tests**, which statically
 enforce the architecture:
@@ -124,6 +132,6 @@ tests live in each package's root `__tests__/`.
   they are generated from `template-react`. Edit the source, then re-sync.
 - **Never commit** `.preview-cache/` (the pre-commit hook blocks it).
 - Don't add a second library for a concern that already has one — check the
-  `PR-NNN` catalog first; the prohibition is also lint/test enforced.
+  `PR-NNN` catalog first (those library bans are grep-only, so check by hand).
 - Don't bypass the feature barrel; `import/no-restricted-paths` will fail the build.
 - There is **no** `tailwind.config` — Tailwind v4 is configured in CSS.

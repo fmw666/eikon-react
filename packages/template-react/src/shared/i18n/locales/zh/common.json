@@ -12,7 +12,8 @@
   },
   "actions": {
     "toggleTheme": "切换主题",
-    "switchLanguage": "切换语言"
+    "switchLanguage": "切换语言",
+    "close": "关闭"
   },
   "theme": {
     "light": "浅色",
@@ -22,6 +23,9 @@
   "language": {
     "en": "English",
     "zh": "中文"
+  },
+  "footer": {
+    "builtWith": "由 Eikon 构建"
   },
   "notFound": {
     "code": "404",

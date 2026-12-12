@@ -63,7 +63,7 @@ flowchart LR
     Local --> TC["pnpm typecheck"]
     Local --> Lint["pnpm lint<br/>(quality gate)"]
     Local --> Test["pnpm test<br/>(includes structure guard)"]
-    Test --> Structure["__tests__/structure/<br/>10 specs:<br/>feature × app × shared<br/>× styles × src-root<br/>× tests-root × repo-root<br/>× boundary"]
+    Test --> Structure["__tests__/structure/<br/>12 specs:<br/>feature × app × shared<br/>× styles × src-root<br/>× tests-root × repo-root<br/>× boundary × apps × markers"]
     Test --> Unit["existing unit / integration"]
     Local --> Push[git push]
     Push --> CI["GitHub Actions ci.yml"]
@@ -94,7 +94,7 @@ often is much harder because everyone already started suppressing it.
 
 ## 3. Structure guard
 
-10 specs under [`packages/template-react/__tests__/structure/`](../packages/template-react/__tests__/structure/),
+12 specs under [`packages/template-react/__tests__/structure/`](../packages/template-react/__tests__/structure/),
 all sharing the same plumbing in
 [`_helpers.ts`](../packages/template-react/__tests__/structure/_helpers.ts).
 
@@ -134,8 +134,9 @@ Parses each feature's `index.ts` with the helper's mini-parser. Asserts:
 - Data-layer features also export `<feature>Store`, `<feature>Service`,
   at least one `use*Actions` hook.
 - No re-exports from private subpaths — only the allowlisted patterns
-  (`./routes`, `./types`, `./selectors`, `./services/<f>Service`,
-  `./store/<f>Store`) are tolerated.
+  (`./routes`, `./types`, `./selectors`, `./components`,
+  `./services/<f>Service`, `./store/<f>Store`, `./stores/<f>Store`) are
+  tolerated.
 
 **Failure means**: the barrel grew a leak. The next feature touching
 this one will inherit the leak by following the pattern.
@@ -149,10 +150,8 @@ For every feature with `i18n/`:
 - Every key segment is camelCase.
 
 Plus `shared/i18n/locales/<lng>/common.json` parity across all locales.
-
-Wrapped in `if (featureEnabled('i18n')) { ... }` so a CLI `--no-i18n`
-project still passes (the entire `shared/i18n/` tree is gone in that
-case).
+(i18n is not an optional feature — there is no `--no-i18n` flag — so the
+test always runs.)
 
 **Failure means**: at least one language renders a literal key string
 to the user.
@@ -177,8 +176,8 @@ to the user.
 The single biggest dumping-ground risk in the codebase. We hard-code
 the allowed shape:
 
-- Top-level whitelist: `ui/`, `lib/`, `hooks/`, `stores/`, `theme/`,
-  `i18n/`, `services/`, `supabase/`.
+- Top-level whitelist: `ui/`, `lib/`, `hooks/`, `nav/`, `stores/`,
+  `theme/`, `i18n/`, `services/`, `supabase/`.
 - Barrel-required areas: `theme/`, `i18n/`, `services/`, `supabase/`
   (each must have `index.ts`).
 - Per-area shape:
@@ -206,7 +205,9 @@ the allowed shape:
 #### `src-root.test.ts`
 
 - Only files: `main.tsx`, `App.tsx`, `vite-env.d.ts`.
-- Only directories: `app/`, `features/`, `shared/`, `styles/`.
+- Only directories: `app/`, `features/`, `shared/`, `styles/` — plus
+  `components/`, `hooks/` and `lib/` when `--ui animate-ui` is kept
+  (animate-ui's registry items import `@/hooks/…` / `@/lib/…`).
 - `main.tsx` side-effect-imports `@/styles/index.css`.
 
 ### F. Top-level `__tests__/`
@@ -238,8 +239,10 @@ the allowed shape:
 
 #### `boundary-imports.test.ts`
 
-The same 5 rules `eslint-plugin-import` enforces, restated as a test
-sweep:
+Six rules restated as a test sweep. `eslint-plugin-import`'s
+`import/no-restricted-paths` enforces rules 1–3 (one zone per feature,
+plus shared→features and app→feature-internals); rules 4–6 exist only
+here:
 
 1. `src/features/A/**` cannot import `@/features/B/<deep>` — barrel only.
 2. `src/shared/**` cannot import from `@/features/**` at all.
@@ -248,6 +251,21 @@ sweep:
    must use the barrel. (Barrel-required areas: `theme/`, `i18n/`,
    `services/`, `supabase/`.)
 5. `src/styles/**` cannot be imported except by `src/main.tsx`.
+6. A feature's `components/**` and `pages/**` cannot import the
+   feature's own `store/` (PR-012) — they read through `selectors/` and
+   the service facade.
+
+#### `apps-shape.test.ts`
+
+Required files for the platform shells (`apps/desktop` for Tauri 2,
+`apps/mobile` for Capacitor 6). Skipped when neither shell exists (the
+`--platform web` shape).
+
+#### `marker-balance.test.ts`
+
+Every `@eikon:variant(axis=value) begin` has a matching `end` in the same
+file, across `src/**/*.{ts,tsx,css}` and `index.html`. `file` markers are
+not checked (they only work on line 1 — see the variant-markers skill).
 
 **Why we duplicate ESLint's work**: agents silence lint rules. Deleting
 a test is much louder in PR review.
@@ -538,6 +556,8 @@ packages/template-react/
 │       ├── src-root.test.ts               ← E. src/ root layout
 │       ├── tests-root.test.ts             ← F. __tests__/ root layout
 │       ├── repo-root-files.test.ts        ← G. Repo-root configs
-│       └── boundary-imports.test.ts       ← H. Cross-layer imports
+│       ├── boundary-imports.test.ts       ← H. Cross-layer imports
+│       ├── apps-shape.test.ts             ← H. Platform shells
+│       └── marker-balance.test.ts         ← H. Variant marker pairs
 └── package.json                           ← Scripts: check / ci / test:structure
 ```

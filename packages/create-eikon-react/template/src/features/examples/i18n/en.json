@@ -39,7 +39,6 @@
     "filterCount": "{{visible}} of {{total}}",
     "noResults": "No components match your filter.",
     "clearFilter": "Clear filter",
-    "uiPrimitives": "UI primitives",
     "basics": "Basics",
     "forms": "Forms & data",
     "feedbackGroup": "Feedback & status",
@@ -311,7 +310,6 @@
     "theme": {
       "title": "Theme tokens",
       "description": "Every primitive paints with CSS custom properties exposed under var(--color-*). Switch the theme from the header to see all tokens flip in lock-step.",
-      "currentMode": "Current mode",
       "preferred": "Preference",
       "resolved": "Resolved",
       "swatchesLabel": "Token swatches"

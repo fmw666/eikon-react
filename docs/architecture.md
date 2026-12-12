@@ -25,20 +25,26 @@ src/
 └── styles/             # Tailwind v4 entry + global CSS
 ```
 
-A typical feature looks like:
+A typical pure-client feature looks like:
 
 ```
 src/features/counter/
 ├── components/         # Components used only inside this feature
-├── hooks/              # Feature-scoped use* hooks
+├── hooks/              # Feature-scoped use* hooks (incl. use<X>Query for a fixed backend)
 ├── stores/             # Zustand stores owned by this feature
-├── services/           # API / data access (calls supabase, fetch, …)
-├── pages/              # Route-level components
-├── routes.tsx          # <Route> declarations (optional)
+├── i18n/               # Per-feature translation namespace ({en,zh}.json)
+├── pages/              # Route-level components (required)
+├── routes.tsx          # <Route> declarations (required)
 ├── types.ts            # Feature-scoped TypeScript types
 ├── index.ts            # Public API barrel — the only file external code may import
 └── __tests__/          # Tests mirroring the source layout
 ```
+
+A feature with swappable backends (Mock / Supabase — `auth`, `tasks`) is a
+**data-layer** feature instead: singular `store/`, `selectors/{basic,computed,actions,index}.ts`
+and `services/{interfaces,implementations,factory}` plus a `services/<name>Service.ts`
+facade. Having a `services/` directory is what makes a feature data-layer, and
+`__tests__/structure/feature-shape.test.ts` then requires the whole tree.
 
 Subdirectories that aren't needed are simply omitted — no empty folders.
 
@@ -86,8 +92,8 @@ Use this heuristic when introducing new code:
 ## How the layout interacts with the rest of the stack
 
 - **Routing.** Each feature exposes a `routes.tsx` whose JSX is composed into the app router in `src/app/router.tsx`. Routes are owned by the feature, not the app shell.
-- **State.** Zustand stores live in `features/<name>/stores/`. The store is exported through the feature's barrel only if other features need it (which is rare and worth scrutiny — usually they don't).
-- **Server state.** TanStack Query queries / mutations live in `features/<name>/services/` (the async function) and `features/<name>/hooks/` (the `useXQuery` wrapper). Both go through the barrel only when exported intentionally.
+- **State.** Zustand stores live in `features/<name>/stores/` (pure-client) or `features/<name>/store/` behind `selectors/` (data-layer). The store is exported through the feature's barrel only if other features need it (which is rare and worth scrutiny — usually they don't).
+- **Server state.** TanStack Query queries / mutations for a fixed backend live in `features/<name>/hooks/` (the async function next to its `useXQuery` wrapper); swappable backends go through the data-layer service facade instead. Both go through the barrel only when exported intentionally.
 - **i18n.** Translation keys are namespaced by feature (`counter.title`, `home.cta`); see [rules/60-i18n.md](../packages/template-react/.agent/rules/60-i18n.md).
 - **Tests.** Each feature owns its tests in `<feature>/__tests__/`, mirroring its source layout. Cross-cutting tests live at the repo root in `__tests__/`.
 

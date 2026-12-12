@@ -1,18 +1,25 @@
 /**
  * @file skip-list-parity.test.ts
  * @description Safety net for the "single source of truth" comment at the
- *  top of `skip-list.ts`. Of the five template-skip touchpoints, four import
- *  `TEMPLATE_COPY_SKIP` directly and are kept honest by the TS compiler; the
- *  fifth — `scripts/sync-template.mjs` — runs from raw Node before tsup, so
- *  it duplicates the literal. This test reads that script's source and
- *  asserts the duplicate matches, failing CI before the drift can ship.
+ *  top of `skip-list.ts`. The TS touchpoints import `TEMPLATE_COPY_SKIP`
+ *  directly and are kept honest by the compiler; the raw-Node tooling
+ *  (`scripts/sync-template.mjs`, `scripts/e2e-verify.mjs`) runs before tsup,
+ *  so it reads a duplicated literal from `scripts/template-copy-skip.mjs`.
+ *  This test reads that module's source and asserts the duplicate matches,
+ *  failing CI before the drift can ship.
+ *
+ *  It also fences the list's *coverage*: the committed `template/` payload
+ *  must not contain a skipped name, and every top-level dot-entry of
+ *  `template-react/` must be either a known user-facing file or skipped —
+ *  so a new tool artefact (like the `.vibe-risk-history.json` that used to
+ *  leak into every scaffold) fails here instead of shipping.
  */
 
 // =================================================================================================
 // Imports
 // =================================================================================================
 
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -77,10 +84,10 @@ async function readSkipNamesFrom(
 // =================================================================================================
 
 describe('skip-list parity', () => {
-  it('sync-template.mjs EXCLUDE equals TEMPLATE_COPY_SKIP', async () => {
+  it('scripts/template-copy-skip.mjs mirror equals TEMPLATE_COPY_SKIP', async () => {
     const fromScript = await readSkipNamesFrom(
-      'create-eikon-react/scripts/sync-template.mjs',
-      'EXCLUDE'
+      'create-eikon-react/scripts/template-copy-skip.mjs',
+      'TEMPLATE_COPY_SKIP_MIRROR'
     );
     expect([...fromScript].sort()).toEqual([...TEMPLATE_COPY_SKIP].sort());
   });
@@ -117,9 +124,56 @@ describe('skip-list parity', () => {
       '.preview-cache',
       '.git',
       'template-snapshots',
+      '.vibe-risk',
+      '.vibe-risk-history.json',
+      '.vibe-riskrc.json',
+      '.claude',
     ];
     for (const name of expected) {
       expect(TEMPLATE_COPY_SKIP.has(name)).toBe(true);
     }
+  });
+
+  it('every top-level dot-entry of template-react is user-facing or skipped', async () => {
+    // Dot-entries are where tool artefacts land (scan histories, caches,
+    // local agent config). Each one must be classified: either it ships to
+    // users (add it here) or it is bookkeeping (add it to skip-list.ts).
+    // `.DS_Store` is OS noise that npm already drops from tarballs.
+    const USER_FACING_DOT_ENTRIES = new Set([
+      '.agent',
+      '.github',
+      '.gitignore',
+      '.env.example',
+      '.prettierrc.json',
+    ]);
+    const OS_NOISE = new Set(['.DS_Store']);
+    const entries = await readdir(path.join(REPO_PACKAGES, 'template-react'));
+    const unclassified = entries.filter(
+      (name) =>
+        name.startsWith('.') &&
+        !USER_FACING_DOT_ENTRIES.has(name) &&
+        !TEMPLATE_COPY_SKIP.has(name) &&
+        !OS_NOISE.has(name)
+    );
+    expect(
+      unclassified,
+      'classify these as user-facing (this test) or bookkeeping (skip-list.ts)'
+    ).toEqual([]);
+  });
+
+  it('the committed template/ payload contains no skipped name', async () => {
+    const leaked: string[] = [];
+    async function walk(dir: string, rel: string): Promise<void> {
+      for (const entry of await readdir(dir, { withFileTypes: true })) {
+        const next = rel ? `${rel}/${entry.name}` : entry.name;
+        if (TEMPLATE_COPY_SKIP.has(entry.name)) {
+          leaked.push(next);
+          continue;
+        }
+        if (entry.isDirectory()) await walk(path.join(dir, entry.name), next);
+      }
+    }
+    await walk(path.join(REPO_PACKAGES, 'create-eikon-react', 'template'), '');
+    expect(leaked).toEqual([]);
   });
 });

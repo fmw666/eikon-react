@@ -15,15 +15,17 @@
 import {
   existsSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { cp, readdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { stripFeatures } from '../strip-features.js';
+import { isBlockStripExempt, stripFeatures } from '../strip-features.js';
 
 // =================================================================================================
 // Fixtures
@@ -138,3 +140,107 @@ describe('stripFeatures — file marker is first-line-only', () => {
     expect(existsSync(file)).toBe(true);
   });
 });
+
+describe('stripFeatures — markdown keeps quoted marker blocks', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'strip-md-'));
+    writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ name: 'x', dependencies: {} })
+    );
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('leaves feature and variant example blocks in a .md file untouched', async () => {
+    const doc = [
+      '# Skill',
+      '',
+      '```ts',
+      '// @eikon:feature(supabase) begin',
+      "import { x } from './x';",
+      '// @eikon:feature(supabase) end',
+      '```',
+      '',
+      '```css',
+      '/* @eikon:variant(design=apple) begin */',
+      '.design-apple { --color-primary: #007aff; }',
+      '/* @eikon:variant(design=apple) end */',
+      '```',
+      '',
+    ].join('\n');
+    const file = path.join(dir, 'SKILL.md');
+    writeFileSync(file, doc);
+    await stripFeatures(dir, FLAGS, { design: 'default' });
+    expect(readFileSync(file, 'utf8')).toBe(doc);
+  });
+
+  it('still strips the same blocks in code files', async () => {
+    const file = path.join(dir, 'a.ts');
+    writeFileSync(
+      file,
+      [
+        '// @eikon:feature(supabase) begin',
+        'export const s = 1;',
+        '// @eikon:feature(supabase) end',
+        'export const a = 1;',
+        '',
+      ].join('\n')
+    );
+    await stripFeatures(dir, FLAGS, {});
+    expect(readFileSync(file, 'utf8')).toBe('export const a = 1;\n');
+  });
+
+  it('isBlockStripExempt matches .md / .mdx in any case and separator', () => {
+    expect(isBlockStripExempt('a/b/SKILL.md')).toBe(true);
+    expect(isBlockStripExempt('C:\\x\\README.MD')).toBe(true);
+    expect(isBlockStripExempt('docs/page.mdx')).toBe(true);
+    expect(isBlockStripExempt('src/index.css')).toBe(false);
+    expect(isBlockStripExempt('index.html')).toBe(false);
+  });
+
+  it('every markdown doc in the shipped template survives a full strip verbatim', async () => {
+    // Real-template fence: the most aggressive strip (supabase off, every
+    // axis on a value no doc example uses) must not alter any .md file.
+    const templateDir = path.resolve(__dirname, '..', '..', 'template');
+    const work = mkdtempSync(path.join(tmpdir(), 'strip-md-real-'));
+    try {
+      await cp(templateDir, work, { recursive: true });
+      await stripFeatures(work, FLAGS, {
+        platform: 'web',
+        design: 'default',
+        layout: 'stacked',
+        ui: 'custom',
+        toastPosition: 'bottom-right',
+      });
+      const changed: string[] = [];
+      for (const rel of await listMarkdown(templateDir, '')) {
+        const target = path.join(work, rel);
+        // Whole-file removals (platform shells) are covered elsewhere.
+        if (!existsSync(target)) continue;
+        const [before, after] = await Promise.all([
+          readFile(path.join(templateDir, rel), 'utf8'),
+          readFile(target, 'utf8'),
+        ]);
+        if (before !== after) changed.push(rel);
+      }
+      expect(changed).toEqual([]);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  });
+});
+
+async function listMarkdown(root: string, rel: string): Promise<string[]> {
+  const out: string[] = [];
+  for (const entry of await readdir(path.join(root, rel), { withFileTypes: true })) {
+    const next = rel ? path.join(rel, entry.name) : entry.name;
+    if (entry.isDirectory()) out.push(...(await listMarkdown(root, next)));
+    else if (isBlockStripExempt(entry.name)) out.push(next);
+  }
+  return out;
+}

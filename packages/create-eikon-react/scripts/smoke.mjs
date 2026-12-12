@@ -16,10 +16,15 @@
 
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// Same process helpers as the e2e harness (inherit stdio, CI=1, .cmd shims
+// via a shell on Windows) — shared rather than copy-pasted.
+import { run, writeJson } from './e2e-utils.mjs';
+import { TEMPLATE_COPY_SKIP_MIRROR } from './template-copy-skip.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -175,6 +180,14 @@ async function spotCheck(projectDir, projectName) {
     }
   }
 
+  // Repo-internal artefacts must not survive the publish round trip.
+  const leaked = (await readdir(projectDir)).filter((name) =>
+    TEMPLATE_COPY_SKIP_MIRROR.has(name),
+  );
+  if (leaked.length > 0) {
+    throw new Error(`repo-internal entries leaked into scaffold: ${leaked.join(', ')}`);
+  }
+
   // The placeholder name `_gitignore` MUST get renamed to `.gitignore` by
   // copy-template.ts. This is the single most fragile step in the pipeline
   // (npm strips real .gitignore from tarballs), so assert it explicitly.
@@ -196,22 +209,6 @@ async function spotCheck(projectDir, projectName) {
   }
 }
 
-function run(cmd, cliArgs, cwd) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(cmd, cliArgs, {
-      cwd,
-      stdio: 'inherit',
-      shell: process.platform === 'win32',
-      env: { ...process.env, CI: '1' },
-    });
-    child.on('error', reject);
-    child.on('close', (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`${cmd} ${cliArgs.join(' ')} exited with ${code}`));
-    });
-  });
-}
-
 function capture(cmd, cliArgs) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, cliArgs, {
@@ -226,10 +223,6 @@ function capture(cmd, cliArgs) {
       else reject(new Error(`${cmd} ${cliArgs.join(' ')} exited with ${code}`));
     });
   });
-}
-
-async function writeJson(filePath, obj) {
-  await writeFile(filePath, JSON.stringify(obj, null, 2) + '\n', 'utf8');
 }
 
 function step(label) {

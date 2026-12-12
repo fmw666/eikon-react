@@ -33,7 +33,8 @@ look at Taro or Remax instead.
 ## Picking a target
 
 ```bash
-# Interactive — the CLI asks platform first, then narrows the layout list.
+# Interactive — after the name and Supabase questions the CLI asks for the
+# platform, then narrows the layout list to that platform's layouts.
 npx create-eikon-react my-app
 
 # Non-interactive
@@ -192,12 +193,12 @@ strip:
    and `apps/mobile/{capacitor.config.ts,package.json,…}` to the user's
    chosen project name.
 
-The preview playground applies all three passes too, so the file tree
-shown in the playground iframe / file explorer matches what
-`create-eikon-react` would scaffold on disk for the same flags. This is
-a deliberate switch from the earlier `keepShells: true` opt-out: a
-single tree that always carried both shells was cheaper to cache but
-hid the CLI's actual platform-stripping behaviour from users skimming
-the preview. Each platform now gets its own physical cache directory
-(it already had its own cache hash); the option remains available on
-`stripFeatures` for callers that explicitly want the union shape.
+The preview playground's file explorer is driven by its simulator
+(`packages/preview-site/server/simulate-strip.ts`), which mirrors these
+passes per `(platform, supabase, …)` selection; the `strip-drift` test
+cross-checks it against the real `stripFeatures` output, so the tree
+matches what `create-eikon-react` would scaffold for the same flags. The
+iframe's build cache is different: `server/builder-run.ts` calls
+`stripFeatures` with `keepShells: true` (plus `keepAllVariants`), so one
+cached tree carries both shells and every variant — the iframe only runs
+the web bundle, and the shells are kept for source inspection.

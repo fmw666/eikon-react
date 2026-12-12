@@ -25,7 +25,7 @@ Use whenever new code is added or a bug is fixed. Re-read [rules/30-testing.md](
 ## File location
 
 - Feature code → `src/features/<name>/__tests__/<mirrored path>.test.ts(x)`
-- Shared code → `src/shared/<area>/__tests__/<name>.test.ts(x)`
+- Shared code → `src/shared/<area>/__tests__/<name>.test.ts(x)` — only for module-shaped areas (`theme/`, `i18n/`, `services/`). `shared/ui/`, `shared/lib/` and `shared/hooks/` must stay flat (`shared-shape.test.ts`), so cover those through the feature / integration tests that use them.
 - Cross-cutting → top-level `__tests__/`
 
 ## Recipes
@@ -97,15 +97,15 @@ describe('MockTasksService', () => {
     service = new MockTasksService();
   });
 
-  it('getAll returns the seeded tasks', async () => {
-    const tasks = await service.getAll();
+  it('getTasks returns the seeded tasks', async () => {
+    const tasks = await service.getTasks();
     expect(tasks.length).toBeGreaterThan(0);
   });
 
-  it('add prepends', async () => {
-    const before = await service.getAll();
-    const created = await service.add({ title: 'New' });
-    const after = await service.getAll();
+  it('addTask prepends', async () => {
+    const before = await service.getTasks();
+    const created = await service.addTask({ title: 'New' });
+    const after = await service.getTasks();
     expect(after.length).toBe(before.length + 1);
     expect(after[0]?.id).toBe(created.id);
   });
@@ -154,26 +154,30 @@ describe('useMyHook', () => {
 ```ts
 import { vi } from 'vitest';
 
-vi.mock('@/features/users/services/usersApi', () => ({
+vi.mock('../../hooks/useUserQuery', () => ({
   fetchUser: vi.fn().mockResolvedValue({ id: '1', name: 'Ada' }),
 }));
 ```
+
+(A fixed-backend feature keeps its fetch function next to its
+TanStack Query hook in `hooks/` — a `services/` directory would turn it
+into a data-layer feature, see [add-feature](../add-feature/SKILL.md).)
 
 For features that use the swappable-backend pattern, mock the facade (`<feature>Service`) rather than the factory or implementations:
 
 ```ts
 vi.mock('@/features/tasks/services/tasksService', () => ({
   tasksService: {
-    getAll: vi.fn().mockResolvedValue([]),
-    getById: vi.fn().mockResolvedValue(null),
-    add: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
+    getTasks: vi.fn().mockResolvedValue([]),
+    getTaskById: vi.fn().mockResolvedValue(null),
+    addTask: vi.fn(),
+    updateTask: vi.fn(),
+    deleteTask: vi.fn(),
   },
 }));
 ```
 
-Prefer mocking at the **service module boundary** (facade or Api wrapper) rather than mocking `fetch` globally; this keeps tests stable when the implementation switches transports.
+Prefer mocking at the **service module boundary** (facade or query-hook module) rather than mocking `fetch` globally; this keeps tests stable when the implementation switches transports.
 
 ### Page-level render test (with router)
 
