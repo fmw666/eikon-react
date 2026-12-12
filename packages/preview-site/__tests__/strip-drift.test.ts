@@ -8,20 +8,20 @@
  * "this list is exactly what `npx create-eikon-react --<inputs>` would
  * produce on disk for the same inputs."
  *
- * The CLI scaffolder is the source of truth: it uses `stripFeatures()`
- * against a real copy of the template, runs `prunePackageScripts` /
- * `prunePlatformOnlyRootFiles` for the platform, and writes the result.
+ * The CLI scaffolder is the source of truth: it runs `stripFeatures()`
+ * (which includes the package.json prune and platform-only root-file
+ * prune) and then `applyUiSnapshot()` against a real copy of the
+ * template, and writes the result.
  * If the simulator's hand-mirrored rules ever drift from the CLI's
  * behaviour, the panel starts showing files the user wouldn't actually
  * receive (or hides files they would) — which is the exact failure mode
  * Phase F was meant to make impossible.
  *
- * This test enumerates every (platform × supabase) combination — the six
- * cases the build cache splits on after Phase G — and asserts both
- * implementations agree on the file set. Runtime-switchable axes
- * (design / ui / layout / toastPosition) are held at fixed defaults; the
- * simulator and the CLI strip them with the same logic, so a single value
- * per axis exercises the same code paths a full Cartesian product would.
+ * This test enumerates every platform × supabase × ui × (per-platform)
+ * layout combination and asserts both implementations agree on the file
+ * set. The remaining axes (pm / design / toastPosition) are held at fixed
+ * defaults: they don't change the file set (pm and design only rewrite
+ * content), so one value each exercises the same tree-shaping code.
  *
  * The test copies `template-react/` into an OS tmp dir per case and runs
  * the real `stripFeatures()` against the copy — no mocks, no fixtures —

@@ -10,7 +10,7 @@ export interface FilesTreeResponse {
 }
 
 /**
- * The 6-tuple of params the new `/api/files-tree` + `/api/file-content`
+ * The 7 `BuildInputs` params the `/api/files-tree` + `/api/file-content`
  * endpoints accept. Phase F decoupled the file panel from the build
  * cache: a runtime-only axis flip (e.g. design) re-renders the tree from
  * a pure simulator pass instead of waiting for a viteBuild.

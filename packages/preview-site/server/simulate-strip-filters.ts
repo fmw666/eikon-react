@@ -57,19 +57,14 @@ export function passesPlatformRootFiles(
 }
 
 /**
- * Read the first line and decide whether the file's first-line marker
- * (feature-file or variant-file) drops it under the given inputs. The
- * caller must also have content available for block-strip; this helper
- * focuses on the cheap "does the file even exist after strip" check.
- *
- * Reads at most the first ~256 bytes for the marker test, falling back
- * to the full read when the file is short. The walker already has the
- * full content in hand for content-emission; this helper exists for
- * the tree-only path that doesn't need text.
+ * Decide whether the file's first-line marker (feature-file or
+ * variant-file) drops it under the given inputs — the "does the file
+ * even exist after strip" check. Reads the whole file (the marker regexes
+ * are anchored to its start); unreadable files count as kept, as in the
+ * CLI walker.
  */
 export async function passesFileLevelMarkers(
   absPath: string,
-  flags: FeatureFlags,
   variants: VariantSelections,
   disabled: ReadonlySet<string>
 ): Promise<boolean> {
@@ -90,9 +85,6 @@ export async function passesFileLevelMarkers(
     const chosen = variants[axis];
     if (chosen !== undefined && chosen !== value) return false;
   }
-  // Reference flags so this helper still type-checks if its body
-  // ever stops branching on disabled (safety net for future edits).
-  void flags;
   return true;
 }
 

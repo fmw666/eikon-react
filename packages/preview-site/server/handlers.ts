@@ -82,15 +82,15 @@ export {
 //   POST /api/build           { ...params }            -> { hash, status }
 //   GET  /api/build-status?hash=...                     -> { hash, status }
 //        (status also 'missing' when the hash is unknown → re-POST /api/build)
-//   GET  /api/files-tree?<6 params>                     -> { tree }
-//   GET  /api/file-content?<6 params>&path=...          -> { path, size, text }
+//   GET  /api/files-tree?<7 params>                     -> { tree }
+//   GET  /api/file-content?<7 params>&path=...          -> { path, size, text }
 //   POST /api/clear-cache                               -> { ok: true }  (dev only)
 //   GET  /preview/<hash>/<file?>                        -> static file or SPA fallback
 //
 // Status is one of 'ready' | 'building' | 'error'. The shell polls
 // /api/build-status until 'ready' then sets iframe.src to /preview/<hash>/.
 // The `files-tree` / `file-content` pair are cache-decoupled (Phase F):
-// they take the raw 6-tuple of params and run `simulateStrip*` to produce
+// they take the raw 7 `BuildInputs` params and run `simulateStrip*` to produce
 // what `npx create-eikon-react --<args>` would emit, without ever touching
 // the per-hash dist directory.
 
@@ -162,7 +162,7 @@ export function handleBuildStatus(
 // ---------------------------------------------------------------------------
 //
 // Phase F: the files panel no longer follows the build cache. Instead the
-// shell calls these two endpoints with the raw 6-tuple of params; the
+// shell calls these two endpoints with the raw 7 `BuildInputs` params; the
 // server uses `simulateStripTree` / `simulateStripFileContent` (wrapped in
 // the LRU caches from `sim-cache.ts`) to produce what
 // `npx create-eikon-react --<args>` would have made — without ever touching

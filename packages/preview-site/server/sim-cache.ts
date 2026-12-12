@@ -3,8 +3,8 @@
  * @description LRU caches in front of the strip simulator
  * (`simulate-strip.ts`). The `/api/files-tree` + `/api/file-content`
  * handlers are input-driven and cache-decoupled from the build cache
- * (Phase F): they take the raw 6-tuple of params and memoise the
- * simulated tree / file content keyed on that tuple. The only
+ * (Phase F): they take the raw 7 `BuildInputs` params and memoise the
+ * simulated tree / file content keyed on them. The only
  * invalidation lever is a template-rev change, which the watcher drives
  * via `clearSimTreeCache()`.
  *

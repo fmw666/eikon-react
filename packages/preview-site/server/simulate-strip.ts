@@ -33,9 +33,10 @@
  *   - `simulate-strip-package-json.ts` — JSON dependency / script prune
  *     and the snapshot `package-deps.json` merge.
  *
- * The drift test in Phase J cross-checks every (platform, supabase)
- * combination by running real `stripFeatures()` against a temp dir and
- * diffing the resulting tree against `simulateStripTree()`. Any rule
+ * The drift test in Phase J cross-checks every (platform, supabase,
+ * ui, layout) combination by running real `stripFeatures()` +
+ * `applyUiSnapshot()` against a temp dir and diffing the resulting tree
+ * against `simulateStripTree()`. Any rule
  * that gets added to the CLI side without being mirrored here (or in a
  * sibling module) will fail that test.
  */
@@ -156,7 +157,6 @@ export async function simulateStripFileContent(
     const resolved = await resolveSnapshotFileContent(
       relPath,
       inputs,
-      flags,
       variants,
       disabled
     );
@@ -181,7 +181,7 @@ export async function simulateStripFileContent(
     return null;
   }
 
-  if (!(await passesFileLevelMarkers(abs, flags, variants, disabled))) {
+  if (!(await passesFileLevelMarkers(abs, variants, disabled))) {
     return null;
   }
 

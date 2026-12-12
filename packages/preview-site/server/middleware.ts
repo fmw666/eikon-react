@@ -32,8 +32,8 @@ import {
  *   GET  /api/template-rev                              -> { rev }
  *   POST /api/build           { ...params }            -> { hash, status }
  *   GET  /api/build-status?hash=...                     -> { hash, status }
- *   GET  /api/files-tree?<6 params>                     -> { tree }
- *   GET  /api/file-content?<6 params>&path=...          -> { path, size, text }
+ *   GET  /api/files-tree?<7 params>                     -> { tree }
+ *   GET  /api/file-content?<7 params>&path=...          -> { path, size, text }
  *   POST /api/clear-cache                               -> { ok: true }
  *   GET  /preview/<hash>/<file?>                        -> static file or SPA fallback
  */

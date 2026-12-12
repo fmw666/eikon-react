@@ -18,10 +18,7 @@ import {
   REPLACEABLE_UI_FILES,
   UI_SNAPSHOT_ESLINT_FILE,
 } from '../../create-eikon-react/src/apply-ui-snapshot';
-import {
-  type FeatureFlags,
-  type VariantSelections,
-} from '../../create-eikon-react/src/strip-features';
+import { type VariantSelections } from '../../create-eikon-react/src/strip-features';
 
 import { TEMPLATE_REACT_DIR, UI_SNAPSHOTS_ROOT } from './builder';
 import { type BuildInputs } from './hash';
@@ -67,7 +64,6 @@ export async function resolveSnapshot(
 export async function resolveSnapshotFileContent(
   relPath: string,
   inputs: BuildInputs,
-  flags: FeatureFlags,
   variants: VariantSelections,
   disabled: ReadonlySet<string>
 ): Promise<{ text: string | null } | { fallThrough: true }> {
@@ -80,7 +76,6 @@ export async function resolveSnapshotFileContent(
     const templateAbs = path.join(TEMPLATE_REACT_DIR, relPath);
     const survivedStrip = await passesFileLevelMarkers(
       templateAbs,
-      flags,
       variants,
       disabled
     );
