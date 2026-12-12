@@ -35,7 +35,7 @@ describe('getTemplateRev invalidation race', () => {
     });
 
     // A walk starts and reads the pre-edit tree...
-    const stale = getTemplateRev('/tpl');
+    const stale = getTemplateRev();
     expect(walks).toHaveLength(1);
     // ...the watcher invalidates while it is still in flight...
     invalidateTemplateRev();
@@ -44,11 +44,11 @@ describe('getTemplateRev invalidation race', () => {
 
     // ...so the next caller must start a fresh walk instead of reading
     // the stale value back out of the cache.
-    const fresh = getTemplateRev('/tpl');
+    const fresh = getTemplateRev();
     expect(walks).toHaveLength(2);
     walks[1]!.resolve('rev-after-edit');
     expect(await fresh).toBe('rev-after-edit');
-    expect(await getTemplateRev('/tpl')).toBe('rev-after-edit');
+    expect(await getTemplateRev()).toBe('rev-after-edit');
     expect(walks).toHaveLength(2);
   });
 
@@ -60,8 +60,8 @@ describe('getTemplateRev invalidation race', () => {
       return 'rev';
     });
     const [a, b] = await Promise.all([
-      getTemplateRev('/tpl'),
-      getTemplateRev('/tpl'),
+      getTemplateRev(),
+      getTemplateRev(),
     ]);
     expect([a, b]).toEqual(['rev', 'rev']);
     expect(calls).toBe(1);

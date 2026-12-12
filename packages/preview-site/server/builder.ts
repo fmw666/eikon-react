@@ -3,7 +3,7 @@ import { hashBuildInputs, type BuildInputs } from './hash';
 import { logEvent } from './log';
 import { incr, observe } from './metrics';
 
-import { isReady, TEMPLATE_REACT_DIR } from './builder-paths';
+import { isReady } from './builder-paths';
 import {
   capErrors,
   errors,
@@ -56,7 +56,7 @@ export interface BuildState {
  * Multiple concurrent requests for the same hash share one inflight build.
  */
 export async function ensureBuild(inputs: BuildInputs): Promise<BuildState> {
-  const templateRev = await getTemplateRev(TEMPLATE_REACT_DIR);
+  const templateRev = await getTemplateRev();
   const hash = hashBuildInputs(inputs, templateRev);
 
   if (isReady(hash)) {
@@ -81,7 +81,7 @@ export async function ensureBuild(inputs: BuildInputs): Promise<BuildState> {
     incr('cache_miss');
     const startedAt = Date.now();
     logEvent('build_started', { hash });
-    const promise = runBuildGated(hash, inputs)
+    const promise = runBuildGated(hash, inputs.ui)
       .then(() => {
         const duration_ms = Date.now() - startedAt;
         incr('build_completed');

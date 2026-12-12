@@ -4,21 +4,28 @@ import path from 'node:path';
 
 import { TEMPLATE_COPY_SKIP } from '../../create-eikon-react/src/skip-list';
 
+import { ENGINE_REV_ROOTS, REV_ROOTS } from './builder-paths';
+
 /**
- * "Template revision" — a short content hash of every file we copy into the
- * per-variant build dir. Mixing this into the cache key gives us automatic
- * invalidation: when a developer edits anything inside template-react/, the
- * next /api/build call computes a different rev → different hash → cold
- * rebuild, while previously-built dirs simply become orphans on disk.
+ * "Template revision" — a short content hash over every source tree that
+ * feeds a preview build: the template itself, the pre-baked `--ui`
+ * snapshots `applyUiSnapshot` lays over it, and the strip engine source
+ * that transforms it (see `REV_ROOTS` in `builder-paths.ts`). Mixing this
+ * into the cache key gives us automatic invalidation: editing anything in
+ * any of those trees produces a different rev → different hash → cold
+ * rebuild, while previously-built dirs simply become orphans on disk
+ * (later reclaimed by LRU eviction).
  *
- * The result is cached in-memory; `invalidate()` should be called from the
- * dev server's file watcher whenever a watched file changes.
+ * The result is cached in-memory; `invalidateTemplateRev()` should be
+ * called from the dev server's file watcher whenever a watched file
+ * changes.
  */
 
-// MUST hash exactly the same entries the builder copies, otherwise editing
-// a watched file would either leave a stale cacheDir on disk (wrong
-// fingerprint → no rebuild) or burn rebuilds for changes the build doesn't
-// actually see. We literally reuse the CLI's skip set so the two cannot drift.
+// Inside the template root this MUST hash exactly the entries the builder
+// copies, otherwise editing a watched file would either leave a stale
+// cacheDir on disk (wrong fingerprint → no rebuild) or burn rebuilds for
+// changes the build doesn't actually see. We literally reuse the CLI's
+// skip set so the two cannot drift.
 const FINGERPRINT_SKIP = TEMPLATE_COPY_SKIP;
 
 let cached: string | null = null;
@@ -35,7 +42,7 @@ let generation = 0;
 const INVALIDATE_DEBOUNCE_MS = 80;
 
 /** Swappable in tests so the invalidation race can be driven deterministically. */
-let compute: (dir: string) => Promise<string> = (dir) => computeRev(dir);
+let compute: () => Promise<string> = computeFullRev;
 
 /**
  * Test-only seam: replace the tree walk with a controllable stub (pass
@@ -44,8 +51,8 @@ let compute: (dir: string) => Promise<string> = (dir) => computeRev(dir);
  * @internal — do NOT import from production code paths.
  */
 export const __fingerprintTestHooks = {
-  setCompute(fn: ((dir: string) => Promise<string>) | null): void {
-    compute = fn ?? ((dir) => computeRev(dir));
+  setCompute(fn: (() => Promise<string>) | null): void {
+    compute = fn ?? computeFullRev;
   },
 };
 
@@ -73,11 +80,17 @@ export function scheduleInvalidateTemplateRev(onFlush?: () => void): void {
   }, INVALIDATE_DEBOUNCE_MS);
 }
 
-export async function getTemplateRev(templateDir: string): Promise<string> {
+/**
+ * Content hash over the live source roots (`REV_ROOTS`, which the dev
+ * watcher tracks) plus the strip-engine source (`ENGINE_REV_ROOTS`).
+ * Memoised until the next `invalidateTemplateRev()`; concurrent callers
+ * share one walk.
+ */
+export async function getTemplateRev(): Promise<string> {
   if (cached) return cached;
   if (pending) return pending;
   const gen = generation;
-  const p = compute(templateDir)
+  const p = compute()
     .then((rev) => {
       if (gen === generation) cached = rev;
       return rev;
@@ -89,9 +102,37 @@ export async function getTemplateRev(templateDir: string): Promise<string> {
   return p;
 }
 
-async function computeRev(dir: string): Promise<string> {
+/**
+ * The engine is code the running process has already imported, so its
+ * hash is taken ONCE per process (never invalidated): an engine edit only
+ * takes effect after a restart, and only then should it change the key.
+ * Re-hashing it on every invalidation would mint a "new engine" key for a
+ * bundle still built by the old in-memory code.
+ */
+let engineRev: Promise<string> | null = null;
+function getEngineRev(): Promise<string> {
+  engineRev ??= computeRev(ENGINE_REV_ROOTS);
+  return engineRev;
+}
+
+async function computeFullRev(): Promise<string> {
+  const [live, engine] = await Promise.all([
+    computeRev(REV_ROOTS),
+    getEngineRev(),
+  ]);
+  return createHash('sha256')
+    .update(`${live}:${engine}`)
+    .digest('hex')
+    .slice(0, 12);
+}
+
+async function computeRev(roots: readonly string[]): Promise<string> {
   const hasher = createHash('sha256');
-  await walk(dir, dir, hasher);
+  for (const [i, root] of roots.entries()) {
+    // Root separator so moving a file between roots changes the rev.
+    hasher.update(`\0root:${i}\0`);
+    await walk(root, root, hasher);
+  }
   return hasher.digest('hex').slice(0, 12);
 }
 

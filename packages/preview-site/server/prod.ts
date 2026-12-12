@@ -43,7 +43,7 @@ import {
   isPreviewPath,
   prewarmDefault,
 } from './handlers';
-import { scrubHalfBuiltCacheDirs, TEMPLATE_REACT_DIR } from './builder';
+import { scrubHalfBuiltCacheDirs } from './builder';
 import { getTemplateRev } from './fingerprint';
 import { logEvent } from './log';
 
@@ -302,7 +302,7 @@ server.listen(PORT, HOST, () => {
   // fired before prewarmDefault completes) doesn't pay the ~50–200ms
   // tree walk in its critical path. Fire-and-forget — failures show
   // up as the on-demand path catching up.
-  getTemplateRev(TEMPLATE_REACT_DIR)
+  getTemplateRev()
     .then((rev) => log(`template-rev: ${rev}`))
     .catch((e: unknown) => {
       const msg = e instanceof Error ? e.message : String(e);

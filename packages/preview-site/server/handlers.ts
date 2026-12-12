@@ -32,7 +32,6 @@ import {
   ensureBuild,
   isReady,
   getError,
-  TEMPLATE_REACT_DIR,
 } from './builder';
 import { getTemplateRev } from './fingerprint';
 import { isBuildHash } from './hash';
@@ -97,7 +96,7 @@ export async function handleTemplateRev(
   res: ServerResponse
 ): Promise<void> {
   try {
-    const rev = await getTemplateRev(TEMPLATE_REACT_DIR);
+    const rev = await getTemplateRev();
     sendJson(res, { rev });
   } catch (e) {
     sendServerError(res, e);

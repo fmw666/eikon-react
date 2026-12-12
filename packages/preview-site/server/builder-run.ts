@@ -16,7 +16,6 @@ import {
   TEMPLATE_REACT_DIR,
   UI_SNAPSHOTS_ROOT,
 } from './builder-paths';
-import type { BuildInputs } from './hash';
 import { copyTree } from './copy-tree';
 import { BUILD_CONCURRENCY } from './builder-config';
 import { BUILD_TIMEOUT_MS, runViteBuild, withTimeout } from './vite-runner';
@@ -43,13 +42,10 @@ const buildWaiters: Array<() => void> = [];
  * crash, fs failure) can't leak the slot. The semaphore is FIFO via the
  * `buildWaiters` queue.
  */
-export async function runBuildGated(
-  hash: string,
-  inputs: BuildInputs
-): Promise<void> {
+export async function runBuildGated(hash: string, ui: string): Promise<void> {
   await acquireBuildSlot();
   try {
-    await withTimeout(runBuild(hash, inputs), BUILD_TIMEOUT_MS, hash);
+    await withTimeout(runBuild(hash, ui), BUILD_TIMEOUT_MS, hash);
   } finally {
     releaseBuildSlot();
   }
@@ -74,7 +70,16 @@ function releaseBuildSlot(): void {
   if (next) next();
 }
 
-async function runBuild(hash: string, inputs: BuildInputs): Promise<void> {
+/**
+ * Build the preview bundle for `hash`. Takes ONLY `ui` — the single
+ * playground axis in the build hash (see `hash.ts`) — so the bundle is
+ * structurally a function of what the cache key covers. Threading the
+ * full input tuple through (as before) relied on `keepAllVariants`
+ * neutralising the other axes; any future strip step that read them
+ * would have baked the first requester's values into a bundle shared by
+ * every request with the same hash.
+ */
+async function runBuild(hash: string, ui: string): Promise<void> {
   const cacheDir = getCacheDir(hash);
 
   // Drop any half-built leftover so we always start from a clean tree. A
@@ -94,15 +99,9 @@ async function runBuild(hash: string, inputs: BuildInputs): Promise<void> {
     // real CLI scaffold would include or strip those files.
     supabase: true,
   };
-  const variants: VariantSelections = {
-    // These values only seed marker-aware helpers. Every playground axis
-    // that can change at runtime is kept below via keepAllVariants.
-    platform: inputs.platform,
-    design: inputs.design,
-    layout: inputs.layout,
-    ui: inputs.ui,
-    toastPosition: inputs.toastPosition,
-  };
+  // Only `ui` is selected. An axis absent from `variants` keeps every one
+  // of its marker blocks, which is exactly the max-capability shell.
+  const variants: VariantSelections = { ui };
   // The playground used to strip exactly like the CLI so the files
   // panel matched 1:1. That coupling is gone now: the files panel is
   // served by `simulate-strip.ts` (Phase F), and the *built bundle*
@@ -111,14 +110,15 @@ async function runBuild(hash: string, inputs: BuildInputs): Promise<void> {
   // the template's own dispatchers (CSS class on <html>, React Context,
   // component state) pick one based on a postMessage from the shell.
   //
-  //   - `keepAllVariants` includes platform too, so mobile PWA meta,
-  //     safe-area utilities, Vite base guards, and every layout sibling
-  //     survive in the single preview bundle.
+  //   - Only `ui` is passed in `variants`, so platform / design /
+  //     layout / toastPosition blocks all survive (mobile PWA meta,
+  //     safe-area utilities, Vite base guards, every layout sibling) in
+  //     the single preview bundle, and `keepAllVariantFiles` keeps
+  //     every per-value file.
   //
-  //   - The `ui` axis is NOT in `keepAllVariants` — it's a scaffold-time
-  //     file swap (Phase J), so each `--ui` value produces a distinct
-  //     build hash + cache entry. The LRU cache size accommodates all
-  //     three.
+  //   - The `ui` axis IS selected — it's a scaffold-time file swap
+  //     (Phase J), so each `--ui` value produces a distinct build hash
+  //     + cache entry. The LRU cache size accommodates all three.
   //
   //   - `keepShells` preserves both desktop and mobile shell directories
   //     on disk for the cached source tree. The iframe still runs the
@@ -137,7 +137,6 @@ async function runBuild(hash: string, inputs: BuildInputs): Promise<void> {
   await stripFeatures(cacheDir, flags, variants, {
     keepAllVariantFiles: true,
     keepShells: true,
-    keepAllVariants: ['platform', 'design', 'layout', 'toastPosition'],
   });
 
   // Phase J: bake the chosen UI library's components into the cache
@@ -146,7 +145,7 @@ async function runBuild(hash: string, inputs: BuildInputs): Promise<void> {
   // pre-baked snapshot copies so the iframe shows the same files the
   // user would scaffold. Each `ui` value gets its own build hash, so
   // the iframe rebuilds cleanly when the user cycles the selector.
-  await applyUiSnapshot(cacheDir, inputs.ui, UI_SNAPSHOTS_ROOT);
+  await applyUiSnapshot(cacheDir, ui, UI_SNAPSHOTS_ROOT);
 
   await runViteBuild(
     {
