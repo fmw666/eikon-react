@@ -8,6 +8,17 @@ export interface BuildState {
   error?: string;
 }
 
+/**
+ * `/api/build-status` can additionally answer `missing`: the server has
+ * no record of the hash (restarted, evicted, or the error aged out), so
+ * the caller must re-POST `/api/build` rather than keep polling.
+ */
+export interface BuildStatusResponse {
+  hash: string;
+  status: BuildStatus | 'missing';
+  error?: string;
+}
+
 export interface BuildInputs {
   platform: string;
   supabase: boolean;

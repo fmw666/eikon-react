@@ -8,20 +8,20 @@
  * "this list is exactly what `npx create-eikon-react --<inputs>` would
  * produce on disk for the same inputs."
  *
- * The CLI scaffolder is the source of truth: it uses `stripFeatures()`
- * against a real copy of the template, runs `prunePackageScripts` /
- * `prunePlatformOnlyRootFiles` for the platform, and writes the result.
+ * The CLI scaffolder is the source of truth: it runs `stripFeatures()`
+ * (which includes the package.json prune and platform-only root-file
+ * prune) and then `applyUiSnapshot()` against a real copy of the
+ * template, and writes the result.
  * If the simulator's hand-mirrored rules ever drift from the CLI's
  * behaviour, the panel starts showing files the user wouldn't actually
  * receive (or hides files they would) — which is the exact failure mode
  * Phase F was meant to make impossible.
  *
- * This test enumerates every (platform × supabase) combination — the six
- * cases the build cache splits on after Phase G — and asserts both
- * implementations agree on the file set. Runtime-switchable axes
- * (design / ui / layout / toastPosition) are held at fixed defaults; the
- * simulator and the CLI strip them with the same logic, so a single value
- * per axis exercises the same code paths a full Cartesian product would.
+ * This test enumerates every platform × supabase × ui × (per-platform)
+ * layout combination and asserts both implementations agree on the file
+ * set. The remaining axes (pm / design / toastPosition) are held at fixed
+ * defaults: they don't change the file set (pm and design only rewrite
+ * content), so one value each exercises the same tree-shaping code.
  *
  * The test copies `template-react/` into an OS tmp dir per case and runs
  * the real `stripFeatures()` against the copy — no mocks, no fixtures —
@@ -29,7 +29,7 @@
  * lock-step or this test fails.
  */
 
-import { cp, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,6 +46,10 @@ import { TEMPLATE_COPY_SKIP } from '../../create-eikon-react/src/skip-list';
 
 import { UI_SNAPSHOTS_ROOT } from '../server/builder';
 import { simulateStripFileContent, simulateStripTree } from '../server/simulate-strip';
+import {
+  isBlockStripExempt,
+  stripContentBlocks,
+} from '../server/simulate-strip-filters';
 import { type BuildInputs } from '../server/hash';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -229,4 +233,74 @@ describe('pm content parity (Phase H)', () => {
       }
     });
   }
+});
+
+/**
+ * `/api/file-content` must not serve anything the tree walk skips — the
+ * simulator's direct content read used to return files from
+ * `node_modules/`, `.preview-cache/` etc. under template-react/.
+ */
+describe('simulateStripFileContent never reads skip-listed paths', () => {
+  const inputs: BuildInputs = {
+    platform: 'web',
+    supabase: false,
+    ui: 'custom',
+    layout: 'stacked',
+    ...FIXED_RUNTIME_AXES,
+  };
+  for (const rel of [
+    'node_modules/react/package.json',
+    'src/node_modules/x.ts',
+    'dist/index.html',
+    '.preview-cache/abc/package.json',
+  ]) {
+    it(`returns null for ${rel}`, async () => {
+      expect(await simulateStripFileContent(rel, inputs)).toBeNull();
+    });
+  }
+
+  it('still serves a regular template file', async () => {
+    expect(await simulateStripFileContent('package.json', inputs)).not.toBeNull();
+  });
+});
+
+/**
+ * The CLI never block-strips Markdown/MDX (`isBlockStripExempt` in
+ * `create-eikon-react/src/strip-features.ts`): the `.agent/` guides quote
+ * whole `@eikon:*` begin/end blocks as copy-paste examples. The simulator
+ * must show those docs verbatim too, or the file viewer drops the examples
+ * a real scaffold keeps.
+ */
+describe('Markdown is exempt from block-strip (mirrors the CLI)', () => {
+  const inputs: BuildInputs = {
+    platform: 'web',
+    supabase: false,
+    ui: 'custom',
+    layout: 'stacked',
+    ...FIXED_RUNTIME_AXES,
+  };
+
+  it('classifies .md / .mdx (any case) as exempt and code as not', () => {
+    expect(isBlockStripExempt('.agent/skills/variant-markers/SKILL.md')).toBe(true);
+    expect(isBlockStripExempt('docs/guide.MDX')).toBe(true);
+    expect(isBlockStripExempt('src/main.tsx')).toBe(false);
+    expect(isBlockStripExempt('index.html')).toBe(false);
+  });
+
+  it('serves a marker-bearing skill guide byte-for-byte', async () => {
+    const rel = '.agent/skills/variant-markers/SKILL.md';
+    const raw = await readFile(path.join(TEMPLATE_REACT_DIR, rel), 'utf8');
+    // Guard: the fixture really contains a block a design=default strip
+    // would delete, so this test can't pass vacuously.
+    expect(raw).toMatch(/@eikon:variant\(design=apple\) begin/);
+    expect(await simulateStripFileContent(rel, inputs)).toBe(raw);
+  });
+
+  it('still strips the same block from non-Markdown files', () => {
+    const block =
+      'a\n// @eikon:variant(design=apple) begin\nb\n// @eikon:variant(design=apple) end\nc\n';
+    const variants = { design: 'default' } as Parameters<typeof stripContentBlocks>[3];
+    expect(stripContentBlocks('src/x.ts', block, new Set(), variants)).toBe('a\nc\n');
+    expect(stripContentBlocks('notes.md', block, new Set(), variants)).toBe(block);
+  });
 });

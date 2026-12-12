@@ -27,14 +27,16 @@
 import { type IncomingMessage, type ServerResponse } from 'node:http';
 
 import {
+  buildAndWait,
   clearAllCache,
   DEFAULT_INPUTS,
   ensureBuild,
+  isBuilding,
   isReady,
   getError,
-  TEMPLATE_REACT_DIR,
 } from './builder';
 import { getTemplateRev } from './fingerprint';
+import { isBuildHash } from './hash';
 import {
   simulateStripFileContent,
   simulateStripTree,
@@ -42,11 +44,10 @@ import {
 import { renderText } from './metrics';
 import { readJsonBody, sendJson, sendServerError } from './http-response';
 import { pathsToTree } from './file-tree';
-import { normalizeInputs, type BuildRequestBody } from './build-inputs';
+import { normalizeInputs, normalizeQueryInputs } from './build-inputs';
 import {
   clearSimTreeCache,
   readSimContent,
-  readSimInputs,
   readSimTree,
   rememberSimContent,
   rememberSimTree,
@@ -80,15 +81,16 @@ export {
 //   GET  /api/template-rev                              -> { rev }
 //   POST /api/build           { ...params }            -> { hash, status }
 //   GET  /api/build-status?hash=...                     -> { hash, status }
-//   GET  /api/files-tree?<6 params>                     -> { tree }
-//   GET  /api/file-content?<6 params>&path=...          -> { path, size, text }
-//   POST /api/clear-cache                               -> { ok: true }
+//        (status also 'missing' when the hash is unknown → re-POST /api/build)
+//   GET  /api/files-tree?<7 params>                     -> { tree }
+//   GET  /api/file-content?<7 params>&path=...          -> { path, size, text }
+//   POST /api/clear-cache                               -> { ok: true }  (dev only)
 //   GET  /preview/<hash>/<file?>                        -> static file or SPA fallback
 //
 // Status is one of 'ready' | 'building' | 'error'. The shell polls
 // /api/build-status until 'ready' then sets iframe.src to /preview/<hash>/.
 // The `files-tree` / `file-content` pair are cache-decoupled (Phase F):
-// they take the raw 6-tuple of params and run `simulateStrip*` to produce
+// they take the raw 7 `BuildInputs` params and run `simulateStrip*` to produce
 // what `npx create-eikon-react --<args>` would emit, without ever touching
 // the per-hash dist directory.
 
@@ -97,7 +99,7 @@ export async function handleTemplateRev(
   res: ServerResponse
 ): Promise<void> {
   try {
-    const rev = await getTemplateRev(TEMPLATE_REACT_DIR);
+    const rev = await getTemplateRev();
     sendJson(res, { rev });
   } catch (e) {
     sendServerError(res, e);
@@ -114,8 +116,7 @@ export async function handleBuild(
     return;
   }
   try {
-    const body = (await readJsonBody(req)) as BuildRequestBody;
-    const inputs = normalizeInputs(body);
+    const inputs = normalizeInputs(await readJsonBody(req));
     const state = await ensureBuild(inputs);
     sendJson(res, state);
   } catch (e) {
@@ -129,9 +130,11 @@ export function handleBuildStatus(
 ): void {
   const url = new URL(req.url ?? '/', 'http://localhost');
   const hash = url.searchParams.get('hash') ?? '';
-  if (!hash) {
+  // Pin to the exact digest shape: `hash` is joined onto the cache root
+  // by `isReady`, so a crafted `../..` value must never reach the fs.
+  if (!isBuildHash(hash)) {
     res.statusCode = 400;
-    res.end('hash query param required');
+    res.end('hash query param must be a 12-char hex build hash');
     return;
   }
   if (isReady(hash)) {
@@ -143,7 +146,15 @@ export function handleBuildStatus(
     sendJson(res, { hash, status: 'error', error: err });
     return;
   }
-  sendJson(res, { hash, status: 'building' });
+  if (isBuilding(hash)) {
+    sendJson(res, { hash, status: 'building' });
+    return;
+  }
+  // Not ready, not failed, not in flight: the process restarted (Fly
+  // auto-stop/start), the dir was evicted, or the error aged out. Saying
+  // 'building' here (as before) left the shell polling forever; 'missing'
+  // tells it to re-POST /api/build.
+  sendJson(res, { hash, status: 'missing' });
 }
 
 // ---------------------------------------------------------------------------
@@ -151,7 +162,7 @@ export function handleBuildStatus(
 // ---------------------------------------------------------------------------
 //
 // Phase F: the files panel no longer follows the build cache. Instead the
-// shell calls these two endpoints with the raw 6-tuple of params; the
+// shell calls these two endpoints with the raw 7 `BuildInputs` params; the
 // server uses `simulateStripTree` / `simulateStripFileContent` (wrapped in
 // the LRU caches from `sim-cache.ts`) to produce what
 // `npx create-eikon-react --<args>` would have made — without ever touching
@@ -164,9 +175,9 @@ export async function handleFilesTree(
   res: ServerResponse
 ): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://localhost');
-  const inputs = readSimInputs(url);
-  const key = simKey(inputs);
   try {
+    const inputs = normalizeQueryInputs(url);
+    const key = simKey(inputs);
     let paths = readSimTree(key);
     if (!paths) {
       paths = await simulateStripTree(inputs);
@@ -183,7 +194,6 @@ export async function handleFileContent(
   res: ServerResponse
 ): Promise<void> {
   const url = new URL(req.url ?? '/', 'http://localhost');
-  const inputs = readSimInputs(url);
   const rel = url.searchParams.get('path') ?? '';
   if (!rel) {
     res.statusCode = 400;
@@ -199,6 +209,7 @@ export async function handleFileContent(
     return;
   }
   try {
+    const inputs = normalizeQueryInputs(url);
     const cacheKey = simContentKey(inputs, rel);
     let text = readSimContent(cacheKey);
     if (text === undefined) {
@@ -216,6 +227,11 @@ export async function handleFileContent(
   }
 }
 
+/**
+ * Dev-only: wipes every cached build. Deliberately NOT mounted by
+ * `prod.ts` — on the public site it would let any visitor delete the
+ * pre-baked bundles (and the directories of builds in flight).
+ */
 export async function handleClearCache(
   req: IncomingMessage,
   res: ServerResponse
@@ -225,9 +241,13 @@ export async function handleClearCache(
     res.end('POST only');
     return;
   }
-  await clearAllCache();
-  clearSimTreeCache();
-  sendJson(res, { ok: true });
+  try {
+    await clearAllCache();
+    clearSimTreeCache();
+    sendJson(res, { ok: true });
+  } catch (e) {
+    sendServerError(res, e);
+  }
 }
 
 /**
@@ -244,16 +264,19 @@ export function handleMetrics(_req: IncomingMessage, res: ServerResponse): void 
 }
 
 /**
- * Kick off a default-combo build immediately so the very first user
- * request lands on a warm cache. Both the dev plugin and the prod server
- * call this at boot; it never throws — failures are logged via the
- * passed-in logger so a broken default doesn't take the process down.
+ * Build the default combo so the very first user request lands on a warm
+ * cache. Both the dev plugin and the prod server call this at boot. It
+ * never rejects; it resolves once the build has settled and reports
+ * whether it succeeded (a failed build is otherwise only visible as a
+ * `build_failed` log line), so `prod.ts` can flag the machine degraded.
  */
-export function prewarmDefault(
-  log: (msg: string) => void = (m) => console.warn(m)
-): void {
-  void ensureBuild(DEFAULT_INPUTS).catch((e: unknown) => {
-    const msg = e instanceof Error ? e.message : String(e);
-    log(`[preview] default pre-warm failed: ${msg}`);
-  });
+export async function prewarmDefault(): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const state = await buildAndWait(DEFAULT_INPUTS);
+    return state.status === 'ready'
+      ? { ok: true }
+      : { ok: false, error: state.error ?? state.status };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
 }

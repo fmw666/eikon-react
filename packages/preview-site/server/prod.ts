@@ -8,7 +8,9 @@
  * stands up a minimal Node `http` listener that:
  *
  *   1. Mounts the same `/api/*` and `/preview/<hash>/*` handlers from
- *      `handlers.ts` — playground behaviour stays identical to dev.
+ *      `handlers.ts` — playground behaviour stays identical to dev
+ *      (except the dev-only `/api/clear-cache`, which would let any
+ *      visitor wipe the build cache).
  *   2. Serves the built React shell out of `packages/preview-site/dist/`
  *      with sensible cache headers (1y immutable for fingerprinted
  *      assets, no-store for HTML so deploys take effect on next nav).
@@ -34,7 +36,6 @@ import { randomUUID } from 'node:crypto';
 import {
   handleBuild,
   handleBuildStatus,
-  handleClearCache,
   handleFileContent,
   handleFilesTree,
   handleMetrics,
@@ -43,9 +44,11 @@ import {
   isPreviewPath,
   prewarmDefault,
 } from './handlers';
-import { scrubHalfBuiltCacheDirs, TEMPLATE_REACT_DIR } from './builder';
+import { drainBuilds, scrubHalfBuiltCacheDirs } from './builder';
 import { getTemplateRev } from './fingerprint';
+import { mimeFor } from './http-response';
 import { logEvent } from './log';
+import { BUILD_KILL_GRACE_MS, BUILD_TIMEOUT_MS } from './vite-runner';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -64,40 +67,6 @@ const HOST = process.env.HOST ?? '0.0.0.0';
 const log = (msg: string): void => {
   console.log(`[preview] ${msg}`);
 };
-
-function mimeFor(p: string): string {
-  const ext = path.extname(p).toLowerCase();
-  switch (ext) {
-    case '.html':
-      return 'text/html; charset=utf-8';
-    case '.js':
-    case '.mjs':
-      return 'application/javascript; charset=utf-8';
-    case '.css':
-      return 'text/css; charset=utf-8';
-    case '.json':
-      return 'application/json; charset=utf-8';
-    case '.svg':
-      return 'image/svg+xml';
-    case '.png':
-      return 'image/png';
-    case '.jpg':
-    case '.jpeg':
-      return 'image/jpeg';
-    case '.webp':
-      return 'image/webp';
-    case '.ico':
-      return 'image/x-icon';
-    case '.woff':
-      return 'font/woff';
-    case '.woff2':
-      return 'font/woff2';
-    case '.map':
-      return 'application/json';
-    default:
-      return 'application/octet-stream';
-  }
-}
 
 /**
  * Vite emits hashed filenames into `assets/`, so anything under that
@@ -178,7 +147,14 @@ async function dispatch(
   if (pathname === '/api/build-status') return handleBuildStatus(req, res);
   if (pathname === '/api/files-tree') return handleFilesTree(req, res);
   if (pathname === '/api/file-content') return handleFileContent(req, res);
-  if (pathname === '/api/clear-cache') return handleClearCache(req, res);
+  // `/api/clear-cache` is intentionally dev-only (see handlers.ts).
+  // Any other /api/* path is a real 404, not the SPA's index.html.
+  if (pathname.startsWith('/api/')) {
+    res.statusCode = 404;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.end('Not found');
+    return;
+  }
 
   // -- Operator endpoints ----------------------------------------------
   if (pathname === '/metrics') return handleMetrics(req, res);
@@ -207,9 +183,9 @@ async function dispatch(
     }
     if (bootDegraded) {
       // Service is functional (handles /api/build on demand), but the
-      // boot pre-warm errored out so the cold-start path is
-      // un-prewarmed. Fly should still consider us healthy enough to
-      // route traffic to — operator visibility is the only goal here.
+      // boot pre-warm build failed, so the default combo is not cached
+      // (and likely fails for users too). Fly should still route traffic
+      // here — operator visibility is the goal (`curl /healthz`).
       res.end('degraded');
       return;
     }
@@ -227,9 +203,11 @@ const server = createServer((req, res) => {
   // emitted from any handler can be correlated by an operator running
   // `fly logs | grep <reqId>`. Honours an inbound id if Fly's edge
   // attached one (forward compatibility), otherwise mints a UUID.
+  // The inbound value is client-controlled and echoed into a response
+  // header + every log line, so only a short token-shaped id is trusted.
   const incoming = req.headers['x-request-id'];
   const requestId =
-    typeof incoming === 'string' && incoming.length > 0
+    typeof incoming === 'string' && /^[\w.-]{1,128}$/.test(incoming)
       ? incoming
       : randomUUID();
   res.setHeader('x-request-id', requestId);
@@ -266,10 +244,11 @@ const server = createServer((req, res) => {
  *  - `bootReady` flips true after `scrubHalfBuiltCacheDirs` resolves.
  *    /healthz returns 503 until then so Fly's grace-period probes see
  *    the machine come up cleanly.
- *  - `bootDegraded` flips true if the warm-cache pre-bake threw. The
- *    machine is still functional (every /api/build can run on demand);
- *    the flag exists so operators can grep `fly logs` for "degraded"
- *    after a deploy and decide whether to investigate.
+ *  - `bootDegraded` flips true if the default-combo pre-warm build
+ *    failed. The machine is still functional (every /api/build can run
+ *    on demand); /healthz answers "degraded" and the failure is logged
+ *    so an operator can decide whether to investigate. (It used to be
+ *    wired to a promise that could never reject, so it never flipped.)
  */
 let bootReady = false;
 let bootDegraded = false;
@@ -302,41 +281,49 @@ server.listen(PORT, HOST, () => {
   // fired before prewarmDefault completes) doesn't pay the ~50–200ms
   // tree walk in its critical path. Fire-and-forget — failures show
   // up as the on-demand path catching up.
-  getTemplateRev(TEMPLATE_REACT_DIR)
+  getTemplateRev()
     .then((rev) => log(`template-rev: ${rev}`))
     .catch((e: unknown) => {
       const msg = e instanceof Error ? e.message : String(e);
       log(`template-rev pre-warm failed: ${msg}`);
     });
   // Best-effort warm of the default combo so the first /api/build lands
-  // on a hot cache. Fire-and-forget; failures flip `bootDegraded` so
-  // operators can spot un-prewarmed machines in `fly logs`.
-  Promise.resolve(prewarmDefault(log)).catch((e: unknown) => {
-    const msg = e instanceof Error ? e.message : String(e);
+  // on a hot cache (normally a cache hit on the image's pre-baked dirs).
+  // A failed build flips `bootDegraded` so operators can spot it.
+  void prewarmDefault().then((r) => {
+    if (r.ok) return;
     bootDegraded = true;
-    log(`prewarmDefault failed (machine is degraded but functional): ${msg}`);
+    log(`prewarmDefault failed (machine is degraded but functional): ${r.error}`);
   });
 });
 
-// Fly sends SIGTERM when migrating / scaling down. Drain in-flight
-// requests cleanly so users don't see truncated responses.
+// Fly sends the configured kill_signal (fly.toml) when stopping, migrating
+// or deploying. Stop accepting connections, let in-flight requests finish,
+// and wait for running builds so none is killed between writing `dist/`
+// and its `.build-ok` marker. (Previously the process exited as soon as
+// the HTTP server closed, killing any running build regardless.)
 //
-// Audit close-out: the prior 10 s blanket cap could SIGKILL a viteBuild
-// mid-`writeFile`, leaving exactly the half-built dir that
-// `scrubHalfBuiltCacheDirs` is designed to clean up — circular
-// dependency between deploy and recovery. The new budget is
-// `BUILD_TIMEOUT_MS + 5 s` (currently 65 s), giving the longest legal
-// build a chance to finish writing its `.build-ok` marker. After that,
-// hard exit — the recovery scrub on next boot picks up anything
-// genuinely orphaned.
-const SHUTDOWN_BUDGET_MS = 65_000;
+// Budget: the longest legal build (`BUILD_TIMEOUT_MS`, after which it
+// aborts itself) plus the worker kill grace plus slack. fly.toml's
+// `kill_timeout` must stay above this or Fly SIGKILLs first. After the
+// budget, hard exit — the next boot's scrub cleans anything orphaned.
+const SHUTDOWN_BUDGET_MS = BUILD_TIMEOUT_MS + BUILD_KILL_GRACE_MS + 3_000;
+let shuttingDown = false;
 const shutdown = (signal: string): void => {
+  if (shuttingDown) return;
+  shuttingDown = true;
   log(`${signal} received, draining...`);
-  server.close((err) => {
-    if (err) log(`close error: ${err.message}`);
-    process.exit(err ? 1 : 0);
-  });
   setTimeout(() => process.exit(1), SHUTDOWN_BUDGET_MS).unref();
+  const closed = new Promise<boolean>((resolve) => {
+    server.close((err) => {
+      if (err) log(`close error: ${err.message}`);
+      resolve(!err);
+    });
+  });
+  void Promise.all([closed, drainBuilds()]).then(([ok]) => {
+    log('drained, exiting');
+    process.exit(ok ? 0 : 1);
+  });
 };
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));

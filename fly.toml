@@ -34,6 +34,14 @@
 app = "eikon-react-preview"
 primary_region = "sin"
 
+# Graceful stop: prod.ts handles SIGTERM by closing the listener and
+# draining in-flight preview builds (budget = BUILD_TIMEOUT_MS 60s +
+# BUILD_KILL_GRACE_MS 2s + 3s ≈ 65s, see SHUTDOWN_BUDGET_MS). Fly's default
+# kill_timeout is 5s, which would SIGKILL mid-build and leave a half-built
+# cache dir for the next boot's scrub; give the drain room to finish.
+kill_signal = "SIGTERM"
+kill_timeout = 70
+
 [build]
   dockerfile = "Dockerfile"
   [build.args]
@@ -60,18 +68,19 @@ primary_region = "sin"
 
   [http_service.concurrency]
     type = "requests"
-    # viteBuild() is CPU-heavy. Hard cap a single VM at one concurrent
-    # build by leaning on per-hash inflight de-dup in the builder, plus
-    # a generous request budget for the static + API mix.
+    # viteBuild() is CPU-heavy, but builds are capped in-process
+    # (BUILD_CONCURRENCY in server/builder-config.ts, with per-hash
+    # inflight de-dup), so these limits only budget the static + API mix.
     soft_limit = 50
     hard_limit = 100
 
 [[http_service.checks]]
-  # P4.24: 45s grace_period (was 30s) so the boot-time scrub +
-  # template-rev pre-warm + prebake-default + first viteBuild on a
-  # cold deploy can complete before Fly first probes. The 1GB
-  # machine takes ~25-35s under load to finish prebuild-variants
-  # (3 sequential ~10s builds) on top of Node startup.
+  # /healthz answers 503 until the boot scrub of half-built cache dirs
+  # finishes, then 200 ("ok", or "degraded" if the default-combo pre-warm
+  # build failed). The image already ships the pre-baked shells
+  # (prebuild-variants runs at docker build time), so boot is normally
+  # Node startup + scrub + a cache hit; 45s leaves room for a cold
+  # rebuild when the template rev changed under the baked cache.
   grace_period = "45s"
   interval = "15s"
   timeout = "5s"

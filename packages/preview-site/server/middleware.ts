@@ -2,7 +2,7 @@ import path from 'node:path';
 
 import { type Plugin } from 'vite';
 
-import { clearAllErrors, TEMPLATE_REACT_DIR } from './builder';
+import { clearAllErrors, TEMPLATE_REACT_DIR, UI_SNAPSHOTS_ROOT } from './builder';
 import { scheduleInvalidateTemplateRev } from './fingerprint';
 import {
   clearSimTreeCache,
@@ -32,8 +32,8 @@ import {
  *   GET  /api/template-rev                              -> { rev }
  *   POST /api/build           { ...params }            -> { hash, status }
  *   GET  /api/build-status?hash=...                     -> { hash, status }
- *   GET  /api/files-tree?<6 params>                     -> { tree }
- *   GET  /api/file-content?<6 params>&path=...          -> { path, size, text }
+ *   GET  /api/files-tree?<7 params>                     -> { tree }
+ *   GET  /api/file-content?<7 params>&path=...          -> { path, size, text }
  *   POST /api/clear-cache                               -> { ok: true }
  *   GET  /preview/<hash>/<file?>                        -> static file or SPA fallback
  */
@@ -64,17 +64,22 @@ export function previewBuildPlugin(): Plugin {
       // key so editing template-react/src auto-invalidates and triggers a
       // rebuild on the next request. We piggy-back on vite's chokidar
       // watcher to avoid spinning up a second one.
-      const watchPaths = WATCH_SUBPATHS.map((p) =>
-        path.join(TEMPLATE_REACT_DIR, p)
-      );
+      // The `--ui` snapshots are part of the build key too (see
+      // `REV_ROOTS`), so a `sync-ui-snapshots` run invalidates as well.
+      const watchPaths = [
+        ...WATCH_SUBPATHS.map((p) => path.join(TEMPLATE_REACT_DIR, p)),
+        UI_SNAPSHOTS_ROOT,
+      ];
       server.watcher.add(watchPaths);
+
+      const isWatchedSource = (norm: string): boolean =>
+        [TEMPLATE_REACT_DIR, UI_SNAPSHOTS_ROOT].some(
+          (root) => norm === root || norm.startsWith(root + path.sep)
+        );
 
       const handleTemplateChange = (file: string): void => {
         const norm = path.normalize(file);
-        if (
-          norm === TEMPLATE_REACT_DIR ||
-          norm.startsWith(TEMPLATE_REACT_DIR + path.sep)
-        ) {
+        if (isWatchedSource(norm)) {
           // Debounced + coalesced: format-on-save touching N files only
           // results in one invalidation, one tree-cache wipe, one error
           // map clear. The flush callback runs after the debounce window,
@@ -96,7 +101,11 @@ export function previewBuildPlugin(): Plugin {
       //
       // Kick off the default-combo build immediately so by the time the
       // user opens http://localhost:3100 the iframe is already warm.
-      prewarmDefault((m) => server.config.logger.warn(m));
+      void prewarmDefault().then((r) => {
+        if (!r.ok) {
+          server.config.logger.warn(`[preview] default pre-warm failed: ${r.error}`);
+        }
+      });
 
       // -- HTTP API ----------------------------------------------------
       server.middlewares.use('/api/template-rev', handleTemplateRev);

@@ -11,15 +11,16 @@ export function readIframeSubUrl(iframe: HTMLIFrameElement | null): string {
   try {
     const loc = iframe.contentWindow.location;
     // P4.17: tighten the prefix match to the actual hash shape
-    // (lower-case hex, 6–64 chars — must match `PREVIEW_PATH_RE` in
-    // server/handlers.ts). The previous `[^/]+` matched ANY path
+    // (lower-case hex, exactly 12 chars — must match `PREVIEW_PATH_RE`
+    // in server/preview-serve.ts). The previous `[^/]+` matched ANY path
     // segment, so a navigation that landed on a non-/preview/ URL
     // (e.g. an OAuth redirect that escaped the iframe sandbox in
     // some adversarial scenario) would still slip through and get
     // appended to the next iframe's `src`. Strict regex returns ''
     // for any non-preview path so the new src lands cleanly at root.
-    if (!/^\/preview\/[0-9a-f]{6,64}\/?/.test(loc.pathname)) return '';
-    const sub = loc.pathname.replace(/^\/preview\/[0-9a-f]{6,64}\/?/, '');
+    const prefix = /^\/preview\/[0-9a-f]{12}(?:\/|$)/;
+    if (!prefix.test(loc.pathname)) return '';
+    const sub = loc.pathname.replace(prefix, '');
     return sub + loc.search + loc.hash;
   } catch {
     return '';

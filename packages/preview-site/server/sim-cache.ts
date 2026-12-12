@@ -3,8 +3,8 @@
  * @description LRU caches in front of the strip simulator
  * (`simulate-strip.ts`). The `/api/files-tree` + `/api/file-content`
  * handlers are input-driven and cache-decoupled from the build cache
- * (Phase F): they take the raw 6-tuple of params and memoise the
- * simulated tree / file content keyed on that tuple. The only
+ * (Phase F): they take the raw 7 `BuildInputs` params and memoise the
+ * simulated tree / file content keyed on them. The only
  * invalidation lever is a template-rev change, which the watcher drives
  * via `clearSimTreeCache()`.
  *
@@ -12,30 +12,13 @@
  * server each instantiate one process.
  */
 
-import { DEFAULT_INPUTS } from './builder';
+import { type BuildInputs } from './hash';
 
-export interface SimInputs {
-  platform: string;
-  supabase: boolean;
-  pm: string;
-  design: string;
-  layout: string;
-  ui: string;
-  toastPosition: string;
-}
-
-export function readSimInputs(url: URL): SimInputs {
-  const q = url.searchParams;
-  return {
-    platform: q.get('platform') ?? DEFAULT_INPUTS.platform,
-    supabase: q.get('supabase') === 'true',
-    pm: q.get('pm') ?? DEFAULT_INPUTS.pm,
-    design: q.get('design') ?? DEFAULT_INPUTS.design,
-    layout: q.get('layout') ?? DEFAULT_INPUTS.layout,
-    ui: q.get('ui') ?? DEFAULT_INPUTS.ui,
-    toastPosition: q.get('toastPosition') ?? DEFAULT_INPUTS.toastPosition,
-  };
-}
+/**
+ * The simulator consumes the full playground tuple — the same shape as
+ * the build inputs (parsed + validated by `build-inputs.ts`).
+ */
+export type SimInputs = BuildInputs;
 
 export function simKey(inputs: SimInputs): string {
   // Stable order — JSON.stringify on an object literal preserves

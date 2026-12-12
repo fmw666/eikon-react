@@ -33,9 +33,10 @@
  *   - `simulate-strip-package-json.ts` — JSON dependency / script prune
  *     and the snapshot `package-deps.json` merge.
  *
- * The drift test in Phase J cross-checks every (platform, supabase)
- * combination by running real `stripFeatures()` against a temp dir and
- * diffing the resulting tree against `simulateStripTree()`. Any rule
+ * The drift test in Phase J cross-checks every (platform, supabase,
+ * ui, layout) combination by running real `stripFeatures()` +
+ * `applyUiSnapshot()` against a temp dir and diffing the resulting tree
+ * against `simulateStripTree()`. Any rule
  * that gets added to the CLI side without being mirrored here (or in a
  * sibling module) will fail that test.
  */
@@ -45,6 +46,7 @@ import path from 'node:path';
 
 import { readSnapshotDeps } from '../../create-eikon-react/src/apply-ui-snapshot';
 import { rewriteHtmlOpenTag } from '../../create-eikon-react/src/inject-html-variants';
+import { TEMPLATE_COPY_SKIP } from '../../create-eikon-react/src/skip-list';
 
 import { TEMPLATE_REACT_DIR, UI_SNAPSHOTS_ROOT } from './builder';
 import { type BuildInputs } from './hash';
@@ -155,13 +157,19 @@ export async function simulateStripFileContent(
     const resolved = await resolveSnapshotFileContent(
       relPath,
       inputs,
-      flags,
       variants,
       disabled
     );
     if ('text' in resolved) return resolved.text;
   }
 
+  // The tree walk never descends into skip-listed entries (node_modules,
+  // dist, .preview-cache, …), so neither may a direct content read —
+  // otherwise /api/file-content served arbitrary files under
+  // template-react/ that the CLI never ships.
+  if (relPath.split('/').some((seg) => TEMPLATE_COPY_SKIP.has(seg))) {
+    return null;
+  }
   if (!passesDirectoryRules(relPath, flags, variants)) return null;
   if (!passesPlatformRootFiles(relPath, variants)) return null;
 
@@ -173,7 +181,7 @@ export async function simulateStripFileContent(
     return null;
   }
 
-  if (!(await passesFileLevelMarkers(abs, flags, variants, disabled))) {
+  if (!(await passesFileLevelMarkers(abs, variants, disabled))) {
     return null;
   }
 
@@ -197,10 +205,10 @@ export async function simulateStripFileContent(
   // what `npx create-eikon-react --<args>` actually writes to disk.
   if (relPath === 'index.html') {
     return rewriteHtmlOpenTag(
-      stripContentBlocks(raw, disabled, variants),
+      stripContentBlocks(relPath, raw, disabled, variants),
       variants
     );
   }
 
-  return stripContentBlocks(raw, disabled, variants);
+  return stripContentBlocks(relPath, raw, disabled, variants);
 }

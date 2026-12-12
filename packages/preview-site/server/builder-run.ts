@@ -16,10 +16,14 @@ import {
   TEMPLATE_REACT_DIR,
   UI_SNAPSHOTS_ROOT,
 } from './builder-paths';
-import type { BuildInputs } from './hash';
 import { copyTree } from './copy-tree';
 import { BUILD_CONCURRENCY } from './builder-config';
-import { BUILD_TIMEOUT_MS, runViteBuild, withTimeout } from './vite-runner';
+import { logError } from './log';
+import {
+  BUILD_TIMEOUT_MS,
+  BuildTimeoutError,
+  runViteBuild,
+} from './vite-runner';
 
 /**
  * Internal to the builder. The actual scaffold-and-vite-build pipeline plus
@@ -29,41 +33,74 @@ import { BUILD_TIMEOUT_MS, runViteBuild, withTimeout } from './vite-runner';
 
 /**
  * Counting-semaphore state for P4.6. `buildSlotsInUse` tracks active
- * runBuild calls; `buildWaiters` is a FIFO of resolvers awaiting a slot.
+ * runBuild calls; `buildWaiters` is a FIFO of callers awaiting a slot.
  */
 let buildSlotsInUse = 0;
-const buildWaiters: Array<() => void> = [];
+const buildWaiters: Array<{ grant: () => void; refuse: (e: Error) => void }> =
+  [];
+let acceptingBuilds = true;
 
 /**
  * P4.5 + P4.6: queue-and-cap wrapper around `runBuild`. Acquires one
  * of `BUILD_CONCURRENCY` slots before starting the actual build, and
- * imposes a `BUILD_TIMEOUT_MS` ceiling on the inner work.
+ * aborts the build after `BUILD_TIMEOUT_MS`.
  *
- * The slot is released in a `finally` so a thrown error (timeout, vite
- * crash, fs failure) can't leak the slot. The semaphore is FIFO via the
- * `buildWaiters` queue.
+ * The timeout is an AbortSignal threaded into the pipeline rather than a
+ * `Promise.race` around it: the race used to reject (and free the slot)
+ * while the build — in prod a child process — kept running, so a run of
+ * timeouts could stack several ~600 MB builds on the 1 GB machine. Now
+ * the promise settles only once the build has actually stopped (the
+ * worker is killed and has exited), and only then is the slot released.
+ *
+ * A failed or aborted build's half-written cache dir is removed so it
+ * neither occupies an LRU slot nor lingers until the next boot scrub.
  */
-export async function runBuildGated(
-  hash: string,
-  inputs: BuildInputs
-): Promise<void> {
+export async function runBuildGated(hash: string, ui: string): Promise<void> {
   await acquireBuildSlot();
+  const ctrl = new AbortController();
+  const timer = setTimeout(
+    () => ctrl.abort(new BuildTimeoutError(hash)),
+    BUILD_TIMEOUT_MS
+  );
+  timer.unref?.();
   try {
-    await withTimeout(runBuild(hash, inputs), BUILD_TIMEOUT_MS, hash);
+    await runBuild(hash, ui, ctrl.signal);
+  } catch (e) {
+    await rm(getCacheDir(hash), RM_OPTS).catch((rmErr: unknown) => {
+      logError('builder_failed_dir_cleanup_failed', rmErr, { hash });
+    });
+    throw e;
   } finally {
+    clearTimeout(timer);
     releaseBuildSlot();
   }
 }
 
+/**
+ * Stop starting builds (used on shutdown): queued callers are refused and
+ * later `runBuildGated` calls fail fast. Builds already running finish.
+ */
+export function stopAcceptingBuilds(): void {
+  acceptingBuilds = false;
+  const err = new Error('server is shutting down');
+  for (const waiter of buildWaiters.splice(0)) waiter.refuse(err);
+}
+
 function acquireBuildSlot(): Promise<void> {
+  if (!acceptingBuilds) {
+    return Promise.reject(new Error('server is shutting down'));
+  }
   if (buildSlotsInUse < BUILD_CONCURRENCY) {
     buildSlotsInUse += 1;
     return Promise.resolve();
   }
-  return new Promise<void>((resolve) => {
-    buildWaiters.push(() => {
-      buildSlotsInUse += 1;
-      resolve();
+  return new Promise<void>((resolve, reject) => {
+    buildWaiters.push({
+      grant: () => {
+        buildSlotsInUse += 1;
+        resolve();
+      },
+      refuse: reject,
     });
   });
 }
@@ -71,10 +108,23 @@ function acquireBuildSlot(): Promise<void> {
 function releaseBuildSlot(): void {
   buildSlotsInUse -= 1;
   const next = buildWaiters.shift();
-  if (next) next();
+  if (next) next.grant();
 }
 
-async function runBuild(hash: string, inputs: BuildInputs): Promise<void> {
+/**
+ * Build the preview bundle for `hash`. Takes ONLY `ui` — the single
+ * playground axis in the build hash (see `hash.ts`) — so the bundle is
+ * structurally a function of what the cache key covers. Threading the
+ * full input tuple through (as before) relied on `keepAllVariants`
+ * neutralising the other axes; any future strip step that read them
+ * would have baked the first requester's values into a bundle shared by
+ * every request with the same hash.
+ */
+async function runBuild(
+  hash: string,
+  ui: string,
+  signal: AbortSignal
+): Promise<void> {
   const cacheDir = getCacheDir(hash);
 
   // Drop any half-built leftover so we always start from a clean tree. A
@@ -86,6 +136,7 @@ async function runBuild(hash: string, inputs: BuildInputs): Promise<void> {
   await mkdir(cacheDir, { recursive: true });
 
   await copyTree(TEMPLATE_REACT_DIR, cacheDir, COPY_SKIP);
+  signal.throwIfAborted();
 
   const flags: FeatureFlags = {
     // The iframe is a max-capability preview shell. Supabase source stays
@@ -94,15 +145,9 @@ async function runBuild(hash: string, inputs: BuildInputs): Promise<void> {
     // real CLI scaffold would include or strip those files.
     supabase: true,
   };
-  const variants: VariantSelections = {
-    // These values only seed marker-aware helpers. Every playground axis
-    // that can change at runtime is kept below via keepAllVariants.
-    platform: inputs.platform,
-    design: inputs.design,
-    layout: inputs.layout,
-    ui: inputs.ui,
-    toastPosition: inputs.toastPosition,
-  };
+  // Only `ui` is selected. An axis absent from `variants` keeps every one
+  // of its marker blocks, which is exactly the max-capability shell.
+  const variants: VariantSelections = { ui };
   // The playground used to strip exactly like the CLI so the files
   // panel matched 1:1. That coupling is gone now: the files panel is
   // served by `simulate-strip.ts` (Phase F), and the *built bundle*
@@ -111,14 +156,15 @@ async function runBuild(hash: string, inputs: BuildInputs): Promise<void> {
   // the template's own dispatchers (CSS class on <html>, React Context,
   // component state) pick one based on a postMessage from the shell.
   //
-  //   - `keepAllVariants` includes platform too, so mobile PWA meta,
-  //     safe-area utilities, Vite base guards, and every layout sibling
-  //     survive in the single preview bundle.
+  //   - Only `ui` is passed in `variants`, so platform / design /
+  //     layout / toastPosition blocks all survive (mobile PWA meta,
+  //     safe-area utilities, Vite base guards, every layout sibling) in
+  //     the single preview bundle, and `keepAllVariantFiles` keeps
+  //     every per-value file.
   //
-  //   - The `ui` axis is NOT in `keepAllVariants` — it's a scaffold-time
-  //     file swap (Phase J), so each `--ui` value produces a distinct
-  //     build hash + cache entry. The LRU cache size accommodates all
-  //     three.
+  //   - The `ui` axis IS selected — it's a scaffold-time file swap
+  //     (Phase J), so each `--ui` value produces a distinct build hash
+  //     + cache entry. The LRU cache size accommodates all three.
   //
   //   - `keepShells` preserves both desktop and mobile shell directories
   //     on disk for the cached source tree. The iframe still runs the
@@ -137,8 +183,8 @@ async function runBuild(hash: string, inputs: BuildInputs): Promise<void> {
   await stripFeatures(cacheDir, flags, variants, {
     keepAllVariantFiles: true,
     keepShells: true,
-    keepAllVariants: ['platform', 'design', 'layout', 'toastPosition'],
   });
+  signal.throwIfAborted();
 
   // Phase J: bake the chosen UI library's components into the cache
   // dir. For `--ui custom` this is a no-op; for `--ui shadcn` /
@@ -146,7 +192,8 @@ async function runBuild(hash: string, inputs: BuildInputs): Promise<void> {
   // pre-baked snapshot copies so the iframe shows the same files the
   // user would scaffold. Each `ui` value gets its own build hash, so
   // the iframe rebuilds cleanly when the user cycles the selector.
-  await applyUiSnapshot(cacheDir, inputs.ui, UI_SNAPSHOTS_ROOT);
+  await applyUiSnapshot(cacheDir, ui, UI_SNAPSHOTS_ROOT);
+  signal.throwIfAborted();
 
   await runViteBuild(
     {
@@ -160,9 +207,9 @@ async function runBuild(hash: string, inputs: BuildInputs): Promise<void> {
       // the CLI's strip-features.ts — the showcase directory is part of
       // every scaffold. NOTE: mode alone is NOT sufficient when the host
       // has NODE_ENV='production' (Vite OR-s the two flags) — see
-      // `runViteBuildSpawn` for the prod story (per-spawn env override)
-      // and the module-level NODE_ENV='development' for the dev story
-      // (in-process fallback).
+      // `runViteBuildSpawn` for the prod story (per-spawn env override).
+      // The in-process dev fallback runs under Vite's dev server, where
+      // NODE_ENV is already 'development'.
       mode: 'development',
       build: {
         outDir: 'dist',
@@ -176,7 +223,8 @@ async function runBuild(hash: string, inputs: BuildInputs): Promise<void> {
       logLevel: 'warn',
       clearScreen: false,
     },
-    hash
+    hash,
+    signal
   );
 
   // Write the integrity marker LAST, after viteBuild has fully
