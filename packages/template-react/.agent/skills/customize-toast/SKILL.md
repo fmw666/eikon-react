@@ -82,7 +82,7 @@ Is the user asking to …
 ├── "move toasts to the bottom" / "change position"
 │       → Task A: change the default position
 ├── "make toasts rounder / add blur / tweak styling"
-│       → Task B: edit classNames in toaster.tsx
+│       → Task B: edit TOAST_OPTIONS.classNames in providers.tsx
 ├── "remove the close button" / "change duration"
 │       → Task C: edit Sonner props
 └── "switch to react-hot-toast / radix-ui"
@@ -96,7 +96,7 @@ Is the user asking to …
 Two places:
 
 1. **CLI default** — edit
-   [packages/create-eikon-react/src/strip-features.ts](../../../../create-eikon-react/src/strip-features.ts)
+   [packages/create-eikon-react/src/variant-types.ts](../../../../create-eikon-react/src/variant-types.ts)
    `DEFAULT_VARIANTS.toastPosition`:
 
    ```ts

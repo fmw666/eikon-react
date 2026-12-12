@@ -10,17 +10,37 @@ applies_to: ["src/shared/ui/**"]
 
 Use when the user asks to add a reusable UI primitive (Dropdown, Tooltip, Accordion, Switch, etc.). Read [rules/50-ui-axis.md](../../rules/50-ui-axis.md) before starting.
 
-## Step list
+## Step 0 — which `--ui` library is this project on?
+
+The steps below hand-author a primitive, which is the path for `--ui custom`.
+If the project was scaffolded with `--ui animate-ui` (the default) or
+`--ui shadcn` (a `components.json` exists at the project root), pull the
+primitive from that registry instead, as described in rule 50's "Adding a
+new primitive" section:
+
+```bash
+npx shadcn@latest add https://animate-ui.com/r/<name>.json   # --ui animate-ui
+npx shadcn@latest add <name>                                  # --ui shadcn
+```
+
+Then continue at step 7 (document) and step 8 (verify).
+
+## Step list (`--ui custom`)
 
 1. **Check Radix.** If the primitive has accessibility semantics (menus, dialogs, popovers, tooltips, switches, tabs, accordions, etc.), it MUST be built on the corresponding `@radix-ui/react-*` package. Add the dependency:
 
    ```bash
-   pnpm --filter @eikon/react add @radix-ui/react-<name>
+   pnpm add @radix-ui/react-<name>
    ```
 
-2. **Create `src/shared/ui/<name>.tsx`:**
+2. **Create `src/shared/ui/<name>.tsx`** (kebab-case filename, v1 banner from [rules/10-react-conventions.md](../../rules/10-react-conventions.md)):
 
    ```tsx
+   /**
+    * @file <name>.tsx
+    * @description <What the primitive is and which Radix part it wraps.>
+    */
+
    import * as <Name>Primitive from '@radix-ui/react-<name>';
    import { cva, type VariantProps } from 'class-variance-authority';
    import { motion } from 'motion/react';
@@ -59,7 +79,11 @@ Use when the user asks to add a reusable UI primitive (Dropdown, Tooltip, Accord
 
 5. **Export every sub-part the consumer needs.** Mirror the Radix API surface (`<<Name>.Root>`, `<<Name>.Trigger>`, …) by either re-exporting the Radix primitive directly or wrapping each part if you need styles.
 
-6. **Add tests** under `src/shared/ui/__tests__/<name>.test.tsx`:
+6. **Add tests** through a consumer. `src/shared/ui/` must stay a flat folder of
+   kebab-case `.tsx` files (`__tests__/structure/shared-shape.test.ts` rejects
+   any subdirectory, including `__tests__/`), so cover the primitive in the
+   component / page test of the feature that first uses it (or in
+   `__tests__/integration/`):
 
    - Render the primitive in its default state.
    - Assert at least one ARIA role / label is correct.
@@ -71,12 +95,12 @@ Use when the user asks to add a reusable UI primitive (Dropdown, Tooltip, Accord
 
 ## Completion checklist
 
-- [ ] Lives in `src/shared/ui/<name>.tsx` (single file or a folder if it has many sub-parts).
+- [ ] Lives in `src/shared/ui/<name>.tsx` — one flat file, even when it has many sub-parts.
 - [ ] Built on Radix if it has accessibility semantics.
 - [ ] Uses theme tokens only; no raw hex / rgb.
 - [ ] Variants defined via `cva` when there are 2+ visual modes.
 - [ ] Animation, if any, uses `motion/react`.
-- [ ] At least one test covers rendering + an ARIA query.
+- [ ] At least one test (in a consuming feature or `__tests__/integration/`) covers rendering + an ARIA query.
 - [ ] No feature-specific knowledge leaks in (the primitive must be feature-agnostic).
 
 ## Don't
